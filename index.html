@@ -32,7 +32,7 @@
         <h1>Simulasi Ujian</h1>
         <p>Upload soal, belajar dengan koreksi langsung, atau jalankan simulasi ujian berwaktu.</p>
       </div>
-      <span class="workspace-badge"><i data-icon="shield"></i>Latihan mandiri</span>
+      <span id="workspaceSyncBadge" class="workspace-badge"><i data-icon="shield"></i><span>Latihan mandiri</span></span>
     </header>
 
     <div class="setup-layout" id="setupLayout">
@@ -343,6 +343,14 @@
         <div>
           <h2 id="questionBankTitle">Manajemen Bank Soal</h2>
           <p>Simpan beberapa file soal, centang salah satu, lalu gunakan untuk belajar atau ujian.</p>
+          <div class="cloud-sync-bar">
+            <span id="cloudStatusBadge" class="cloud-status-badge is-local">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span id="cloudStatusText">Memeriksa sinkronisasi...</span>
+            </span>
+            <button id="syncCloudBankBtn" type="button" class="secondary small-button hidden"><i data-icon="refresh"></i>Sinkronkan</button>
+            <button id="cloudPinBtn" type="button" class="secondary small-button hidden"><i data-icon="lock"></i>Buka PIN</button>
+          </div>
         </div>
         <button id="closeQuestionBankBtn" type="button" class="icon-button" aria-label="Tutup">&times;</button>
       </div>

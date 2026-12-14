@@ -61,6 +61,11 @@ const bankCount = document.getElementById("bankCount");
 const questionBankList = document.getElementById("questionBankList");
 const bankSelectionHint = document.getElementById("bankSelectionHint");
 const applyBankSelectionBtn = document.getElementById("applyBankSelectionBtn");
+const workspaceSyncBadge = document.getElementById("workspaceSyncBadge");
+const cloudStatusBadge = document.getElementById("cloudStatusBadge");
+const cloudStatusText = document.getElementById("cloudStatusText");
+const syncCloudBankBtn = document.getElementById("syncCloudBankBtn");
+const cloudPinBtn = document.getElementById("cloudPinBtn");
 const appDialog = document.getElementById("appDialog");
 const appDialogIcon = document.getElementById("appDialogIcon");
 const appDialogTitle = document.getElementById("appDialogTitle");
@@ -95,7 +100,15 @@ let sessionSaveWarned = false;
 
 const QUESTION_BANK_STORAGE_KEY = "examQuestionBank";
 const SESSION_STORAGE_KEY = "examSessionState";
+const CLOUD_PIN_SESSION_KEY = "examCloudBankPin";
+const BANK_API_ENDPOINT = "/api/bank";
 const OPTION_KEYS = ["A", "B", "C", "D", "E"];
+
+let cloudSyncEnabled = false;
+let cloudProviderName = null;
+let cloudPinRequired = false;
+let cloudPinUnlocked = false;
+let cloudSyncInFlight = false;
 
 function isStudyMode() {
   return sessionMode === "study";
@@ -150,6 +163,8 @@ function openAppDialog({
   tone = "warning",
   inputLabel = "Nama",
   inputValue = "",
+  inputType = "text",
+  inputPlaceholder = "",
 } = {}) {
   return new Promise((resolve) => {
     activeDialogState = {
@@ -169,6 +184,9 @@ function openAppDialog({
 
     const needsInput = mode === "prompt";
     appDialogInputLabel.textContent = inputLabel;
+    appDialogInput.type = inputType;
+    appDialogInput.placeholder = inputPlaceholder;
+    appDialogInput.autocomplete = inputType === "password" ? "off" : "on";
     appDialogInput.value = inputValue;
     appDialogInputLabel.classList.toggle("hidden", !needsInput);
     appDialogInput.classList.toggle("hidden", !needsInput);
@@ -446,13 +464,211 @@ function loadQuestionBank() {
   }
 }
 
-function saveQuestionBank() {
+function saveQuestionBank({ silentError = false } = {}) {
   try {
     localStorage.setItem(QUESTION_BANK_STORAGE_KEY, JSON.stringify(questionBank));
     return true;
   } catch (error) {
-    showBankMessage("Bank soal gagal disimpan. Ruang penyimpanan browser mungkin penuh.", "error");
+    if (!silentError) {
+      showBankMessage("Bank soal gagal disimpan. Ruang penyimpanan browser mungkin penuh.", "error");
+    }
     return false;
+  }
+}
+
+function updateCloudStatusUI(state, text) {
+  cloudStatusBadge.classList.remove("is-cloud", "is-syncing", "is-local", "is-error");
+  cloudStatusBadge.classList.add(`is-${state}`);
+  cloudStatusText.textContent = text;
+  syncCloudBankBtn.classList.toggle("hidden", !cloudSyncEnabled && state !== "error");
+  syncCloudBankBtn.disabled = state === "syncing";
+
+  cloudPinBtn.classList.toggle("hidden", !(cloudSyncEnabled && cloudPinRequired));
+  if (cloudSyncEnabled && cloudPinRequired) {
+    cloudPinBtn.innerHTML = `<i data-icon="lock"></i>${cloudPinUnlocked ? "Kunci PIN" : "Buka PIN"}`;
+    window.renderIcons(cloudPinBtn);
+  }
+
+  if (workspaceSyncBadge) {
+    workspaceSyncBadge.classList.toggle("is-cloud", cloudSyncEnabled);
+    const labelSpan = workspaceSyncBadge.querySelector("span");
+    if (labelSpan) {
+      labelSpan.textContent = cloudSyncEnabled ? `Cloud Sync (${cloudProviderName})` : "Latihan mandiri";
+    }
+  }
+}
+
+async function promptForCloudPin(isRetry = false) {
+  const pin = await showPromptDialog({
+    title: "PIN Cloud Bank Soal",
+    message: isRetry
+      ? "PIN salah. Masukkan kembali PIN Cloud untuk menyimpan perubahan."
+      : "Masukkan PIN Cloud untuk menambah, mengubah, atau menghapus file di Bank Soal.",
+    inputLabel: "PIN Cloud",
+    inputValue: "",
+    inputType: "password",
+    inputPlaceholder: "Masukkan PIN...",
+    confirmText: "Verifikasi",
+    tone: "info",
+  });
+  if (pin === null) return null;
+  const trimmed = pin.trim();
+  if (!trimmed) return null;
+  sessionStorage.setItem(CLOUD_PIN_SESSION_KEY, trimmed);
+  return trimmed;
+}
+
+async function handleCloudPinToggle() {
+  if (!cloudSyncEnabled || !cloudPinRequired) return;
+  if (cloudPinUnlocked) {
+    sessionStorage.removeItem(CLOUD_PIN_SESSION_KEY);
+    cloudPinUnlocked = false;
+    updateCloudStatusUI("cloud", `Cloud Sync Aktif · ${cloudProviderName} · Terkunci PIN`);
+    showBankMessage("Akses edit Cloud dikunci kembali.");
+    return;
+  }
+
+  const entered = await promptForCloudPin(false);
+  if (!entered) return;
+
+  try {
+    const response = await fetch(BANK_API_ENDPOINT, {
+      cache: "no-store",
+      headers: { "X-Bank-Pin": entered },
+    });
+    const data = await response.json();
+    if (response.ok && data.pinValid) {
+      cloudPinUnlocked = true;
+      updateCloudStatusUI("cloud", `Cloud Sync Aktif · ${cloudProviderName} · PIN Terbuka`);
+      showBankMessage("PIN Cloud benar. Anda sekarang bisa menambah, mengubah, dan menghapus soal.");
+    } else {
+      sessionStorage.removeItem(CLOUD_PIN_SESSION_KEY);
+      cloudPinUnlocked = false;
+      updateCloudStatusUI("cloud", `Cloud Sync Aktif · ${cloudProviderName} · Terkunci PIN`);
+      showBankMessage("PIN Cloud salah. Silakan coba lagi.", "error");
+    }
+  } catch (error) {
+    showBankMessage("Gagal memverifikasi PIN ke server.", "error");
+  }
+}
+
+async function requestCloudApi(method, payload = null, query = "", isRetry = false) {
+  const headers = {};
+  if (payload !== null) headers["Content-Type"] = "application/json";
+  const cachedPin = sessionStorage.getItem(CLOUD_PIN_SESSION_KEY);
+  if (cachedPin) headers["X-Bank-Pin"] = cachedPin;
+
+  const response = await fetch(`${BANK_API_ENDPOINT}${query}`, {
+    method,
+    headers,
+    body: payload !== null ? JSON.stringify(payload) : undefined,
+    cache: "no-store",
+  });
+
+  let data = null;
+  try {
+    data = await response.json();
+  } catch (_) {
+    data = null;
+  }
+
+  if (response.status === 401 && data && data.pinRequired) {
+    sessionStorage.removeItem(CLOUD_PIN_SESSION_KEY);
+    cloudPinRequired = true;
+    cloudPinUnlocked = false;
+    updateCloudStatusUI("cloud", `Cloud Sync Aktif · ${cloudProviderName || "Cloud"} · Terkunci PIN`);
+    const pin = await promptForCloudPin(isRetry);
+    if (pin === null) {
+      const cancelErr = new Error("Dibatalkan.");
+      cancelErr.cancelled = true;
+      throw cancelErr;
+    }
+    return requestCloudApi(method, payload, query, true);
+  }
+
+  if (!response.ok) {
+    const err = new Error(data?.error || `Gagal terhubung ke Cloud (${response.status}).`);
+    err.status = response.status;
+    err.data = data;
+    throw err;
+  }
+
+  if (cloudPinRequired && cachedPin) {
+    cloudPinUnlocked = true;
+    updateCloudStatusUI("cloud", `Cloud Sync Aktif · ${cloudProviderName} · PIN Terbuka`);
+  }
+
+  return data;
+}
+
+async function syncQuestionBankFromCloud({ silent = true } = {}) {
+  if (cloudSyncInFlight) return;
+  cloudSyncInFlight = true;
+  if (!silent || !cloudProviderName) {
+    updateCloudStatusUI("syncing", "Menyinkronkan Bank Soal...");
+  }
+
+  try {
+    const cachedPin = sessionStorage.getItem(CLOUD_PIN_SESSION_KEY);
+    const response = await fetch(BANK_API_ENDPOINT, {
+      cache: "no-store",
+      headers: cachedPin ? { "X-Bank-Pin": cachedPin } : {},
+    });
+    let data = null;
+    try {
+      data = await response.json();
+    } catch (_) {
+      data = null;
+    }
+
+    if (response.ok && data && data.configured && Array.isArray(data.items)) {
+      cloudSyncEnabled = true;
+      cloudProviderName = data.provider === "supabase" ? "Supabase" : "Upstash";
+      cloudPinRequired = Boolean(data.pinRequired);
+      cloudPinUnlocked = cloudPinRequired ? Boolean(data.pinValid && cachedPin) : false;
+      if (cloudPinRequired && cachedPin && !data.pinValid) {
+        sessionStorage.removeItem(CLOUD_PIN_SESSION_KEY);
+      }
+
+      questionBank = data.items.filter((item) => item && item.id && item.name && Array.isArray(item.questions));
+      saveQuestionBank({ silentError: true });
+
+      if (activeQuestionSetId && !questionList.length) {
+        const matched = questionBank.find((item) => item.id === activeQuestionSetId);
+        if (matched) {
+          try {
+            questionList = cloneQuestions(matched.questions);
+            loadedSourceName = matched.name;
+            uploadPlaceholder.textContent = matched.name;
+            updateQuestionCount();
+          } catch (_) {}
+        }
+      }
+
+      renderQuestionBank();
+      const pinSuffix = cloudPinRequired ? (cloudPinUnlocked ? " · PIN Terbuka" : " · Terkunci PIN") : "";
+      updateCloudStatusUI("cloud", `Cloud Sync Aktif · ${cloudProviderName}${pinSuffix}`);
+      if (!silent) {
+        showBankMessage(`Bank soal tersinkron (${questionBank.length} file dari Cloud ${cloudProviderName}).`);
+      }
+      return;
+    }
+
+    cloudSyncEnabled = false;
+    cloudProviderName = null;
+    cloudPinRequired = false;
+    cloudPinUnlocked = false;
+    updateCloudStatusUI("local", "Penyimpanan Lokal (Browser ini)");
+  } catch (error) {
+    if (cloudSyncEnabled) {
+      updateCloudStatusUI("error", "Offline · Menampilkan cache lokal");
+      if (!silent) showBankMessage("Tidak dapat terhubung ke server Cloud. Menggunakan cache lokal.", "error");
+    } else {
+      updateCloudStatusUI("local", "Penyimpanan Lokal (Browser ini)");
+    }
+  } finally {
+    cloudSyncInFlight = false;
+    syncCloudBankBtn.disabled = false;
   }
 }
 
@@ -677,6 +893,7 @@ function openQuestionBank() {
     : null;
   renderQuestionBank();
   questionBankModal.classList.remove("hidden");
+  syncQuestionBankFromCloud({ silent: true });
 }
 
 function closeQuestionBank() {
@@ -685,7 +902,7 @@ function closeQuestionBank() {
   pendingReplaceQuestionSetId = null;
 }
 
-function addQuestionSet(file, questions) {
+async function addQuestionSet(file, questions) {
   const now = new Date().toISOString();
   const questionSet = {
     id: createQuestionSetId(),
@@ -694,6 +911,26 @@ function addQuestionSet(file, questions) {
     createdAt: now,
     updatedAt: now,
   };
+
+  if (cloudSyncEnabled) {
+    showBankMessage(`Menyimpan "${file.name}" ke Cloud...`);
+    try {
+      const res = await requestCloudApi("POST", questionSet);
+      const saved = res?.item || questionSet;
+      questionBank.unshift(saved);
+      saveQuestionBank({ silentError: true });
+      renderQuestionBank();
+      showBankMessage(`File "${saved.name}" tersimpan & tersinkron ke Cloud.`);
+      return true;
+    } catch (error) {
+      if (error.cancelled) {
+        clearBankMessage();
+        return false;
+      }
+      showBankMessage(`Gagal menyimpan ke Cloud: ${error.message}`, "error");
+      return false;
+    }
+  }
 
   questionBank.unshift(questionSet);
   if (!saveQuestionBank()) {
@@ -705,7 +942,7 @@ function addQuestionSet(file, questions) {
   return true;
 }
 
-function replaceQuestionSet(id, file, questions) {
+async function replaceQuestionSet(id, file, questions) {
   const questionSet = questionBank.find((item) => item.id === id);
   if (!questionSet) {
     showBankMessage("File soal yang ingin diganti tidak ditemukan.", "error");
@@ -713,12 +950,34 @@ function replaceQuestionSet(id, file, questions) {
   }
 
   const previous = { ...questionSet };
-  questionSet.name = file.name;
-  questionSet.questions = cloneQuestions(questions);
-  questionSet.updatedAt = new Date().toISOString();
-  if (!saveQuestionBank()) {
-    Object.assign(questionSet, previous);
-    return;
+  const updatedPayload = {
+    id: questionSet.id,
+    name: file.name,
+    questions: cloneQuestions(questions),
+    createdAt: questionSet.createdAt,
+    updatedAt: new Date().toISOString(),
+  };
+
+  if (cloudSyncEnabled) {
+    showBankMessage(`Memperbarui "${file.name}" di Cloud...`);
+    try {
+      const res = await requestCloudApi("PUT", updatedPayload);
+      Object.assign(questionSet, res?.item || updatedPayload);
+      saveQuestionBank({ silentError: true });
+    } catch (error) {
+      if (error.cancelled) {
+        clearBankMessage();
+        return;
+      }
+      showBankMessage(`Gagal mengganti file di Cloud: ${error.message}`, "error");
+      return;
+    }
+  } else {
+    Object.assign(questionSet, updatedPayload);
+    if (!saveQuestionBank()) {
+      Object.assign(questionSet, previous);
+      return;
+    }
   }
 
   if (activeQuestionSetId === id) {
@@ -728,7 +987,7 @@ function replaceQuestionSet(id, file, questions) {
   }
 
   renderQuestionBank();
-  showBankMessage(`Isi soal berhasil diganti dengan "${file.name}".`);
+  showBankMessage(`Isi soal berhasil diganti dengan "${file.name}"${cloudSyncEnabled ? " (Cloud)" : ""}.`);
 }
 
 function selectQuestionSet(id) {
@@ -774,11 +1033,29 @@ async function renameQuestionSet(id) {
   }
 
   const previous = { ...questionSet };
-  questionSet.name = trimmedName;
-  questionSet.updatedAt = new Date().toISOString();
-  if (!saveQuestionBank()) {
-    Object.assign(questionSet, previous);
-    return;
+  const nextUpdatedAt = new Date().toISOString();
+
+  if (cloudSyncEnabled) {
+    try {
+      const res = await requestCloudApi("PUT", {
+        id: questionSet.id,
+        name: trimmedName,
+        updatedAt: nextUpdatedAt,
+      });
+      Object.assign(questionSet, res?.item || { name: trimmedName, updatedAt: nextUpdatedAt });
+      saveQuestionBank({ silentError: true });
+    } catch (error) {
+      if (error.cancelled) return;
+      showBankMessage(`Gagal mengubah nama di Cloud: ${error.message}`, "error");
+      return;
+    }
+  } else {
+    questionSet.name = trimmedName;
+    questionSet.updatedAt = nextUpdatedAt;
+    if (!saveQuestionBank()) {
+      Object.assign(questionSet, previous);
+      return;
+    }
   }
 
   if (activeQuestionSetId === id) {
@@ -786,7 +1063,7 @@ async function renameQuestionSet(id) {
   }
 
   renderQuestionBank();
-  showBankMessage("Nama file soal berhasil diubah.");
+  showBankMessage(`Nama file soal berhasil diubah${cloudSyncEnabled ? " di Cloud" : ""}.`);
 }
 
 async function deleteQuestionSet(id) {
@@ -795,7 +1072,9 @@ async function deleteQuestionSet(id) {
 
   const shouldDelete = await showConfirmDialog({
     title: "Hapus File Soal?",
-    message: `File "${questionSet.name}" akan dihapus dari bank soal.`,
+    message: cloudSyncEnabled
+      ? `File "${questionSet.name}" akan dihapus dari Cloud Bank Soal di semua perangkat.`
+      : `File "${questionSet.name}" akan dihapus dari bank soal.`,
     confirmText: "Hapus",
     cancelText: "Batal",
     tone: "danger",
@@ -803,12 +1082,25 @@ async function deleteQuestionSet(id) {
 
   if (!shouldDelete) return;
 
-  const previous = questionBank;
-  questionBank = questionBank.filter((item) => item.id !== id);
-  if (!saveQuestionBank()) {
-    questionBank = previous;
-    return;
+  if (cloudSyncEnabled) {
+    try {
+      await requestCloudApi("DELETE", null, `?id=${encodeURIComponent(id)}`);
+      questionBank = questionBank.filter((item) => item.id !== id);
+      saveQuestionBank({ silentError: true });
+    } catch (error) {
+      if (error.cancelled) return;
+      showBankMessage(`Gagal menghapus file di Cloud: ${error.message}`, "error");
+      return;
+    }
+  } else {
+    const previous = questionBank;
+    questionBank = questionBank.filter((item) => item.id !== id);
+    if (!saveQuestionBank()) {
+      questionBank = previous;
+      return;
+    }
   }
+
   if (activeQuestionSetId === id) {
     activeQuestionSetId = null;
     loadedSourceName = null;
@@ -816,7 +1108,7 @@ async function deleteQuestionSet(id) {
   }
   if (checkedQuestionSetId === id) checkedQuestionSetId = null;
   renderQuestionBank();
-  showBankMessage("File soal berhasil dihapus.");
+  showBankMessage(`File soal berhasil dihapus${cloudSyncEnabled ? " dari Cloud" : ""}.`);
 }
 
 function onQuestionBankAction(event) {
@@ -1660,8 +1952,8 @@ bankFileInput.addEventListener("change", (event) => {
   bankUploadPlaceholder.textContent = file.name;
   readQuestionFile(
     file,
-    (loaded) => {
-      addQuestionSet(file, loaded);
+    async (loaded) => {
+      await addQuestionSet(file, loaded);
       bankFileInput.value = "";
     },
     (error) => {
@@ -1680,16 +1972,16 @@ bankReplaceFileInput.addEventListener("change", (event) => {
     return;
   }
 
+  const targetId = pendingReplaceQuestionSetId;
+  pendingReplaceQuestionSetId = null;
   readQuestionFile(
     file,
-    (loaded) => {
-      replaceQuestionSet(pendingReplaceQuestionSetId, file, loaded);
-      pendingReplaceQuestionSetId = null;
+    async (loaded) => {
+      await replaceQuestionSet(targetId, file, loaded);
       bankReplaceFileInput.value = "";
     },
     (error) => {
       showBankMessage("Gagal mengganti file: " + error.message, "error");
-      pendingReplaceQuestionSetId = null;
       bankReplaceFileInput.value = "";
     },
   );
@@ -1697,6 +1989,8 @@ bankReplaceFileInput.addEventListener("change", (event) => {
 
 openQuestionBankBtn.addEventListener("click", openQuestionBank);
 closeQuestionBankBtn.addEventListener("click", closeQuestionBank);
+syncCloudBankBtn.addEventListener("click", () => syncQuestionBankFromCloud({ silent: false }));
+cloudPinBtn.addEventListener("click", handleCloudPinToggle);
 questionBankList.addEventListener("click", onQuestionBankAction);
 questionBankList.addEventListener("change", (event) => {
   const checkbox = event.target.closest("input.bank-check");
@@ -1989,12 +2283,16 @@ document.getElementById("saveCurrentQuestions").addEventListener("click", async 
     showUploadMessage("Nama kumpulan tidak boleh kosong.", "error");
     return;
   }
-  if (addQuestionSet({ name: name.trim() }, questionList)) {
+  if (await addQuestionSet({ name: name.trim() }, questionList)) {
     activeQuestionSetId = questionBank[0].id;
     saveSession();
-    showUploadMessage("Kumpulan soal berhasil disimpan ke bank soal.");
+    showUploadMessage(
+      cloudSyncEnabled
+        ? "Kumpulan soal berhasil disimpan & disinkronkan ke Cloud Bank Soal."
+        : "Kumpulan soal berhasil disimpan ke bank soal.",
+    );
   } else {
-    showUploadMessage("Bank soal gagal disimpan. Unduh JSON sebagai salinan atau kosongkan sebagian bank soal.", "error");
+    showUploadMessage("Bank soal gagal disimpan. Cek status koneksi/PIN atau unduh JSON sebagai salinan.", "error");
   }
 });
 
@@ -2018,6 +2316,7 @@ loadQuestionBank();
 loadSession();
 renderQuestionBank();
 updateQuestionCount();
+syncQuestionBankFromCloud({ silent: true });
 
 window.addEventListener("pagehide", () => saveSession());
 document.addEventListener("visibilitychange", () => {

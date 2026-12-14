@@ -1005,6 +1005,28 @@ body:has(.modal-backdrop:not(.hidden)), body:has(.app-dialog-backdrop:not(.hidde
 }
 .modal-header h2 { font-size: 25px; color: #243451; letter-spacing: -.6px; }
 .modal-header p { color: #7c8ba5; font-size: 13px; margin-top: 5px; }
+.cloud-sync-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.cloud-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 650;
+  background: #f2f5fb;
+  color: #5c6e8f;
+  border: 1px solid #dde6f5;
+}
+.cloud-status-badge .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #9aa9c4; flex-shrink: 0; }
+.cloud-status-badge.is-cloud { background: #e8faf2; color: #0c7e59; border-color: #b4ebd4; }
+.cloud-status-badge.is-cloud .status-dot { background: #14b884; }
+.cloud-status-badge.is-syncing { background: #edf4ff; color: #265ad6; border-color: #c5daff; }
+.cloud-status-badge.is-syncing .status-dot { background: #3b7cff; }
+.cloud-status-badge.is-error { background: #fff1f3; color: #c43750; border-color: #f9c0ca; }
+.cloud-status-badge.is-error .status-dot { background: #e5536a; }
+.workspace-badge.is-cloud { background: #eefcf6; border-color: #bae8d4; color: #0d7a57; }
+.workspace-badge.is-cloud .icon { color: #12a876; }
 .icon-button {
   width: 40px;
   height: 40px;

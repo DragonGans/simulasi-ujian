@@ -20,6 +20,7 @@
     bulb: '<path d="M8 16a7 7 0 1 1 8 0l-1 3H9zM9 22h6"/>',
     spark: '<path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/>',
     refresh: '<path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/>',
+    lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
     exit: '<path d="M10 4H4v16h6M9 12h12m-4-4 4 4-4 4"/>',
     send: '<path d="m22 2-7 20-4-9-9-4zM11 13 22 2"/>',
     chart: '<path d="M5 20v-7M12 20V4M19 20V9" stroke-width="4"/>',
