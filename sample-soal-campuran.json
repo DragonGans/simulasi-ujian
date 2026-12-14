@@ -1,0 +1,22 @@
+[
+  {
+    "type": "multiple-choice",
+    "question": "Berapa hasil 7 x 8?",
+    "options": ["54", "56", "58", "60"],
+    "answer": "B",
+    "explanation": "Perkalian 7 x 8 menghasilkan 56 (7 x 7 = 49, lalu 49 + 7 = 56)."
+  },
+  {
+    "type": "multiple-choice",
+    "question": "Protokol standar yang digunakan untuk mengamankan komunikasi web dengan enkripsi adalah...",
+    "options": ["HTTP", "FTP", "HTTPS", "Telnet"],
+    "answer": "C",
+    "explanation": "HTTPS (Hypertext Transfer Protocol Secure) menggunakan TLS/SSL untuk mengenkripsi data antara browser dan server."
+  },
+  {
+    "type": "essay",
+    "question": "Jelaskan proses penguapan air dan berikan contoh dalam kehidupan sehari-hari.",
+    "answer": "Air menyerap panas dan berubah dari cair menjadi gas. Contoh: pakaian basah mengering saat dijemur.",
+    "explanation": "Penguapan (evaporasi) terjadi di permukaan zat cair ketika molekul memperoleh energi panas yang cukup untuk lepas menjadi uap."
+  }
+]
