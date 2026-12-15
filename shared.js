@@ -2,6 +2,7 @@
 (() => {
   const OPTION_KEYS = ["A", "B", "C", "D", "E"];
   const QUESTION_BANK_STORAGE_KEY = "examQuestionBank";
+  const LOCAL_USER_BANK_KEY = "localUserQuestionSets";
   const SELECTED_BANK_SET_KEY = "selectedBankSetId";
   const USER_REQUEST_IDS_KEY = "userSubmittedBankRequestIds";
 
@@ -225,6 +226,26 @@
     }
   }
 
+  function loadLocalUserSets() {
+    try {
+      const stored = JSON.parse(localStorage.getItem(LOCAL_USER_BANK_KEY) || "[]");
+      return Array.isArray(stored)
+        ? stored.filter((item) => item && item.id && item.name && Array.isArray(item.questions))
+        : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveLocalUserSets(items) {
+    try {
+      localStorage.setItem(LOCAL_USER_BANK_KEY, JSON.stringify(items));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   function downloadJsonFile(data, filename) {
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -366,6 +387,7 @@
   window.AppShared = {
     OPTION_KEYS,
     QUESTION_BANK_STORAGE_KEY,
+    LOCAL_USER_BANK_KEY,
     SELECTED_BANK_SET_KEY,
     USER_REQUEST_IDS_KEY,
     sanitizeText,
@@ -383,6 +405,8 @@
     createQuestionSetId,
     loadLocalBankCache,
     saveLocalBankCache,
+    loadLocalUserSets,
+    saveLocalUserSets,
     downloadJsonFile,
     initAppDialog,
   };

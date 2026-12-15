@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>Panel Pengelola Bank Soal</title>
+  <title>Admin — Panel Pengelola Bank Soal</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body class="admin-body">
@@ -55,12 +55,19 @@
     </aside>
 
     <div class="container">
-      <header class="page-header">
-        <div>
+      <header class="app-topbar">
+        <div class="topbar-title-group">
           <h1>Panel Admin Bank Soal</h1>
-          <p>Setujui atau tolak permintaan pengguna, serta tambah, edit, atau hapus paket maupun butir soal secara langsung.</p>
+          <p>Setujui atau tolak permintaan pengguna, serta tambah, edit, atau hapus paket maupun butir soal.</p>
         </div>
-        <div class="actions">
+        <div class="topbar-right">
+          <div class="topbar-clock" aria-label="Waktu saat ini">
+            <i data-icon="clock"></i>
+            <div class="topbar-clock-copy">
+              <span id="realtimeTime" class="topbar-clock-time">--:--:--</span>
+              <span id="realtimeDate" class="topbar-clock-date">Memuat tanggal...</span>
+            </div>
+          </div>
           <span id="adminUserBadge" class="workspace-badge is-cloud"><i data-icon="shield"></i><span>admin</span></span>
           <button id="adminRefreshBtn" type="button" class="secondary small-button"><i data-icon="refresh"></i>Muat Ulang</button>
           <button id="adminLogoutTopBtn" type="button" class="danger small-button"><i data-icon="exit"></i>Logout</button>
@@ -268,6 +275,6 @@
 
   <script src="shared.js"></script>
   <script src="ui.js"></script>
-  <script src="portal-9x4k7m.js"></script>
+  <script src="admin.js"></script>
 </body>
 </html>

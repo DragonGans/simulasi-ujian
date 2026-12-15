@@ -27,28 +27,31 @@
   </aside>
 
   <div class="container">
-    <header class="page-header">
-      <div>
+    <header class="app-topbar">
+      <div class="topbar-title-group">
         <h1>Dashboard Latihan &amp; Ujian</h1>
         <p>Pilih paket soal, atur durasi serta pengacakan, lalu mulai Mode Belajar atau Simulasi Ujian.</p>
       </div>
-      <span id="workspaceSyncBadge" class="workspace-badge"><i data-icon="shield"></i><span>Memuat Bank Soal...</span></span>
+      <div class="topbar-right">
+        <div class="topbar-clock" aria-label="Waktu saat ini">
+          <i data-icon="clock"></i>
+          <div class="topbar-clock-copy">
+            <span id="realtimeTime" class="topbar-clock-time">--:--:--</span>
+            <span id="realtimeDate" class="topbar-clock-date">Memuat tanggal...</span>
+          </div>
+        </div>
+        <span id="workspaceSyncBadge" class="workspace-badge"><i data-icon="shield"></i><span>Memuat Bank Soal...</span></span>
+      </div>
     </header>
 
     <div class="setup-layout" id="setupLayout">
       <div class="setup-main">
-        <ol class="setup-steps" aria-label="Tahapan latihan">
-          <li class="current"><span class="step-number">1</span><div><strong>Pilih Soal</strong><small>Dari Bank Soal</small></div></li>
-          <li id="reviewStep"><span class="step-number">2</span><div><strong>Atur Sesi</strong><small>Durasi &amp; acak soal</small></div></li>
-          <li><span class="step-number">3</span><div><strong>Mulai Sesi</strong><small>Belajar / Ujian</small></div></li>
-        </ol>
-
         <section class="panel" id="setupPanel">
           <div class="section-heading">
             <span class="icon-tile"><i data-icon="database"></i></span>
             <div>
               <h2>Pilih Paket Soal</h2>
-              <p>Pilih paket soal resmi dari Bank Soal Cloud atau buka halaman Bank Soal untuk mengajukan perubahan.</p>
+              <p>Pilih paket dari Bank Soal Cloud atau Soal Lokal perangkatmu.</p>
             </div>
             <button id="refreshDashboardBankBtn" type="button" class="secondary small-button ml-auto"><i data-icon="refresh"></i>Muat Ulang</button>
           </div>
@@ -65,42 +68,7 @@
             <div id="uploadMessage" class="upload-message hidden"></div>
           </div>
 
-          <div class="summary" id="selectedSetSummary">
-            <span class="icon-tile"><i data-icon="file"></i></span>
-            <div>
-              <span id="selectedSetLabel">Belum ada paket soal dipilih</span>
-              <strong id="questionCount">0</strong>
-            </div>
-            <p id="selectedSetMeta">Pilih salah satu paket soal di atas untuk mulai <strong>Mode Belajar</strong> atau <strong>Simulasi Ujian</strong>.</p>
-          </div>
-
-          <details class="question-editor">
-            <summary>
-              <span class="plus-icon">+</span>
-              <span>Atau pakai file soal sementara dari perangkat<small>Upload JSON/CSV hanya untuk latihan di browser ini (tidak mengubah Bank Soal).</small></span>
-              <i data-icon="chevron"></i>
-            </summary>
-            <div class="local-temp-upload">
-              <label for="questionFile" class="upload-file-label main-dropzone">
-                <span class="upload-cloud"><i data-icon="upload"></i></span>
-                <strong class="drop-title">Drag &amp; drop file soal JSON / CSV di sini</strong>
-                <span class="drop-subtitle">atau klik untuk memilih file dari perangkat</span>
-                <span class="upload-button"><i data-icon="upload"></i>Pilih File Sementara</span>
-                <span class="upload-placeholder" id="uploadPlaceholder">Tidak ada file sementara dipilih</span>
-                <input id="questionFile" type="file" accept=".json,.csv" />
-              </label>
-              <div class="actions" style="margin-top:10px;">
-                <button id="clearQuestionsBtn" type="button" class="danger small-button"><i data-icon="trash"></i>Kosongkan Pilihan</button>
-              </div>
-            </div>
-          </details>
-
           <hr class="panel-divider" />
-
-          <div class="field">
-            <label for="examTitle">Judul Sesi <span class="optional-label">opsional — otomatis mengikuti nama paket</span></label>
-            <input id="examTitle" type="text" placeholder="Contoh: Latihan UTS Jaringan Komputer" />
-          </div>
 
           <div class="field">
             <label for="duration">Durasi Simulasi Ujian <span class="optional-label">menit (khusus Simulasi Ujian)</span></label>

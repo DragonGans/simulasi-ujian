@@ -12,22 +12,32 @@
     readQuestionFile,
     readImageFileAsDataUrl,
     formatDate,
+    createQuestionSetId,
     loadLocalBankCache,
     saveLocalBankCache,
+    loadLocalUserSets,
+    saveLocalUserSets,
+    downloadJsonFile,
   } = S;
 
   const bankCloudBadge = document.getElementById("bankCloudBadge");
   const tabOfficialBtn = document.getElementById("tabOfficialBtn");
+  const tabLocalBtn = document.getElementById("tabLocalBtn");
   const tabMyRequestsBtn = document.getElementById("tabMyRequestsBtn");
   const officialCountPill = document.getElementById("officialCountPill");
+  const localCountPill = document.getElementById("localCountPill");
   const myRequestsCountPill = document.getElementById("myRequestsCountPill");
   const officialBankSection = document.getElementById("officialBankSection");
+  const localBankSection = document.getElementById("localBankSection");
   const myRequestsSection = document.getElementById("myRequestsSection");
   const refreshBankPageBtn = document.getElementById("refreshBankPageBtn");
+  const openNewLocalBtn = document.getElementById("openNewLocalBtn");
   const openNewRequestBtn = document.getElementById("openNewRequestBtn");
+  const quickLocalFileInput = document.getElementById("quickLocalFileInput");
   const bankPageBanner = document.getElementById("bankPageBanner");
   const bankSearchInput = document.getElementById("bankSearchInput");
   const officialBankList = document.getElementById("officialBankList");
+  const localBankList = document.getElementById("localBankList");
   const myRequestsList = document.getElementById("myRequestsList");
 
   // Preview Modal
@@ -39,10 +49,11 @@
   const closePreviewFooterBtn = document.getElementById("closePreviewFooterBtn");
   const useFromPreviewBtn = document.getElementById("useFromPreviewBtn");
 
-  // Request Editor Modal
+  // Unified Editor Modal
   const requestEditorModal = document.getElementById("requestEditorModal");
   const requestModalTitle = document.getElementById("requestModalTitle");
   const requestModalSubtitle = document.getElementById("requestModalSubtitle");
+  const cloudMetaFields = document.getElementById("cloudMetaFields");
   const closeRequestModalBtn = document.getElementById("closeRequestModalBtn");
   const cancelRequestModalBtn = document.getElementById("cancelRequestModalBtn");
   const submitRequestBtn = document.getElementById("submitRequestBtn");
@@ -72,12 +83,13 @@
   const rqCancelItemBtn = document.getElementById("rqCancelItemBtn");
 
   let officialSets = [];
+  let localSets = [];
   let myRequests = [];
   let previewSetId = null;
 
-  // Request editor state
-  let requestMode = "create"; // "create" | "update"
-  let requestTargetSetId = null;
+  // Editor state: "create" | "update" | "local-create" | "local-edit"
+  let editorMode = "create";
+  let editorTargetSetId = null;
   let draftQuestions = [];
   let editingQuestionIndex = -1;
   let draftImage = "";
@@ -128,14 +140,14 @@
       if (res.ok && data && data.configured && Array.isArray(data.items)) {
         officialSets = data.items;
         saveLocalBankCache(officialSets);
-        updateCloudBadge(true, `Cloud Bank Soal (${officialSets.length} paket)`);
-        if (!silent) showBanner(`Daftar Bank Soal diperbarui (${officialSets.length} paket).`, "success");
+        updateCloudBadge(true, `Cloud (${officialSets.length}) · Lokal (${localSets.length})`);
+        if (!silent) showBanner(`Daftar Bank Soal diperbarui (${officialSets.length} paket Cloud).`, "success");
       } else {
-        updateCloudBadge(false, "Mode Offline / Lokal");
+        updateCloudBadge(false, `Lokal (${localSets.length} paket)`);
         if (!silent && data?.error) showBanner(data.error, "error");
       }
     } catch (_) {
-      updateCloudBadge(false, "Cache Offline");
+      updateCloudBadge(false, `Offline · Lokal (${localSets.length})`);
       if (!silent) showBanner("Gagal terhubung ke server. Menampilkan cache lokal.", "error");
     } finally {
       refreshBankPageBtn.disabled = false;
@@ -160,7 +172,7 @@
     renderMyRequests();
   }
 
-  /* ==================== RENDER OFFICIAL BANK ==================== */
+  /* ==================== RENDER OFFICIAL CLOUD BANK ==================== */
 
   function renderOfficialBank() {
     officialCountPill.textContent = officialSets.length;
@@ -171,9 +183,9 @@
     if (!officialSets.length) {
       officialBankList.innerHTML = `
         <div class="bank-empty">
-          <span class="empty-art" aria-hidden="true"><i data-icon="database"></i></span>
-          <strong>Belum ada paket soal di Bank Soal.</strong>
-          <p>Klik <strong>Ajukan Paket Soal Baru</strong> di atas untuk mengusulkan paket soal pertama.</p>
+          <span class="empty-art" aria-hidden="true"><i data-icon="cloud"></i></span>
+          <strong>Belum ada paket soal di Cloud.</strong>
+          <p>Klik <strong>Ajukan ke Cloud</strong> atau upload dulu di tab <strong>Soal Lokal</strong> lalu kirim ke Cloud.</p>
         </div>
       `;
       window.renderIcons(officialBankList);
@@ -181,7 +193,7 @@
     }
 
     if (!filtered.length) {
-      officialBankList.innerHTML = `<div class="bank-empty"><p>Tidak ada paket soal yang cocok dengan "<strong>${sanitizeText(query)}</strong>".</p></div>`;
+      officialBankList.innerHTML = `<div class="bank-empty"><p>Tidak ada paket soal Cloud yang cocok dengan "<strong>${sanitizeText(query)}</strong>".</p></div>`;
       return;
     }
 
@@ -197,7 +209,7 @@
             <h3>${sanitizeText(set.name)}</h3>
             <p class="bpc-meta">${set.questions.length} soal (${mcCount} PG${essayCount ? `, ${essayCount} Esai` : ""}) &middot; Update ${formatDate(set.updatedAt)}</p>
           </div>
-          ${set.id === activeId ? '<span class="active-chip">Terpilih</span>' : ""}
+          ${set.id === activeId ? '<span class="active-chip">Terpilih</span>' : '<span class="source-badge is-cloud">Cloud</span>'}
         </div>
         <div class="bpc-actions">
           <button type="button" class="primary small-button" data-act="use" data-id="${sanitizeText(set.id)}"><i data-icon="play"></i>Gunakan di Dashboard</button>
@@ -209,6 +221,72 @@
       officialBankList.appendChild(card);
     });
     window.renderIcons(officialBankList);
+  }
+
+  /* ==================== RENDER LOCAL DEVICE BANK ==================== */
+
+  function renderLocalBank() {
+    localCountPill.textContent = localSets.length;
+    localBankList.innerHTML = "";
+
+    if (!localSets.length) {
+      localBankList.innerHTML = `
+        <div class="bank-empty">
+          <span class="empty-art" aria-hidden="true"><i data-icon="upload"></i></span>
+          <strong>Belum ada Soal Lokal di perangkat ini.</strong>
+          <p>Klik <strong>Upload Lokal</strong> atau <strong>Impor Cepat JSON / CSV</strong> untuk langsung menyimpan soal di browser dan memakainya di Dashboard. Nanti bisa langsung di-<em>Upload ke Cloud</em> kapan saja.</p>
+        </div>
+      `;
+      window.renderIcons(localBankList);
+      return;
+    }
+
+    const activeId = localStorage.getItem(SELECTED_BANK_SET_KEY);
+    localSets.forEach((set) => {
+      const essayCount = set.questions.filter((q) => q.type === "essay").length;
+      const mcCount = set.questions.length - essayCount;
+      const card = document.createElement("article");
+      card.className = `bank-page-card${set.id === activeId ? " is-active-set" : ""}`;
+      card.innerHTML = `
+        <div class="bpc-header">
+          <div>
+            <h3>${sanitizeText(set.name)}</h3>
+            <p class="bpc-meta">${set.questions.length} soal (${mcCount} PG${essayCount ? `, ${essayCount} Esai` : ""}) &middot; Lokal &middot; ${formatDate(set.updatedAt)}</p>
+          </div>
+          ${set.id === activeId ? '<span class="active-chip">Terpilih</span>' : '<span class="source-badge is-local">Lokal</span>'}
+        </div>
+        <div class="bpc-actions">
+          <button type="button" class="primary small-button" data-lact="use" data-id="${sanitizeText(set.id)}"><i data-icon="play"></i>Gunakan</button>
+          <button type="button" class="study-btn small-button" data-lact="upcloud" data-id="${sanitizeText(set.id)}"><i data-icon="cloud"></i>Upload ke Cloud</button>
+          <button type="button" class="secondary small-button" data-lact="preview" data-id="${sanitizeText(set.id)}"><i data-icon="eye"></i>Pratinjau</button>
+          <button type="button" class="secondary small-button" data-lact="edit" data-id="${sanitizeText(set.id)}"><i data-icon="edit"></i>Edit</button>
+          <button type="button" class="secondary small-button" data-lact="download" data-id="${sanitizeText(set.id)}"><i data-icon="download"></i>JSON</button>
+          <button type="button" class="danger small-button" data-lact="delete" data-id="${sanitizeText(set.id)}"><i data-icon="trash"></i>Hapus</button>
+        </div>
+      `;
+      localBankList.appendChild(card);
+    });
+    window.renderIcons(localBankList);
+  }
+
+  async function deleteLocalSet(setId) {
+    const set = localSets.find((s) => s.id === setId);
+    if (!set) return;
+    const ok = await dialog.showConfirmDialog({
+      title: "Hapus Soal Lokal?",
+      message: `Paket lokal "${set.name}" akan dihapus dari penyimpanan browser perangkat ini.`,
+      confirmText: "Hapus",
+      cancelText: "Batal",
+      tone: "danger",
+    });
+    if (!ok) return;
+    localSets = localSets.filter((s) => s.id !== setId);
+    saveLocalUserSets(localSets);
+    if (localStorage.getItem(SELECTED_BANK_SET_KEY) === setId) {
+      localStorage.removeItem(SELECTED_BANK_SET_KEY);
+    }
+    renderLocalBank();
+    showBanner(`Paket lokal "${set.name}" dihapus.`, "success");
   }
 
   /* ==================== RENDER MY REQUESTS ==================== */
@@ -233,8 +311,8 @@
       myRequestsList.innerHTML = `
         <div class="bank-empty">
           <span class="empty-art" aria-hidden="true"><i data-icon="inbox"></i></span>
-          <strong>Belum ada pengajuan dari browser ini.</strong>
-          <p>Setiap permintaan tambah, edit, atau hapus soal yang kamu kirim akan tampil statusnya di sini.</p>
+          <strong>Belum ada pengajuan Cloud dari browser ini.</strong>
+          <p>Setiap permintaan tambah, upload dari lokal ke Cloud, edit, atau hapus soal akan tampil statusnya di sini.</p>
         </div>
       `;
       window.renderIcons(myRequestsList);
@@ -262,8 +340,7 @@
 
   /* ==================== PREVIEW MODAL ==================== */
 
-  function openPreview(setId) {
-    const set = officialSets.find((s) => s.id === setId);
+  function openPreview(set) {
     if (!set) return;
     previewSetId = set.id;
     previewModalTitle.textContent = set.name;
@@ -299,7 +376,7 @@
     window.location.href = "index.html";
   }
 
-  /* ==================== REQUEST CREATE / EDIT MODAL ==================== */
+  /* ==================== UNIFIED EDITOR MODAL ==================== */
 
   function updateRqFormVisibility() {
     const essay = rqType.value === "essay";
@@ -338,9 +415,7 @@
       const q = draftQuestions[index];
       reqQuestionFormTitle.textContent = `Edit Butir Soal #${index + 1}`;
       rqType.value = q.type === "essay" ? "essay" : "multiple-choice";
-      if (q.type !== "essay") {
-        rqChoiceCount.value = String(q.options.length);
-      }
+      if (q.type !== "essay") rqChoiceCount.value = String(q.options.length);
       updateRqFormVisibility();
       rqQuestion.value = q.question;
       rqExplanation.value = q.explanation || "";
@@ -400,33 +475,53 @@
     });
   }
 
-  function openRequestEditor(mode, targetSet = null) {
-    requestMode = mode;
-    requestTargetSetId = targetSet ? targetSet.id : null;
+  function openEditorModal(mode, sourceSet = null) {
+    editorMode = mode;
+    editorTargetSetId = sourceSet ? sourceSet.id : null;
     clearReqMsg();
     closeQuestionInlineForm();
     reqFileInput.value = "";
     reqFilePlaceholder.textContent = "Opsional — bisa juga tambah/edit soal satu per satu di bawah";
     reqNote.value = "";
 
-    if (mode === "update" && targetSet) {
-      requestModalTitle.textContent = `Ajukan Edit: ${targetSet.name}`;
-      requestModalSubtitle.textContent = "Ubah nama, ganti file, atau edit butir soal lalu kirim ke peninjauan.";
-      reqSetName.value = targetSet.name;
-      draftQuestions = cloneQuestions(targetSet.questions);
-    } else {
-      requestModalTitle.textContent = "Ajukan Paket Soal Baru";
-      requestModalSubtitle.textContent = "Upload file JSON/CSV atau susun manual, lalu kirim untuk disetujui.";
+    const isLocalMode = mode === "local-create" || mode === "local-edit";
+    cloudMetaFields.classList.toggle("hidden", isLocalMode);
+
+    if (mode === "local-create") {
+      requestModalTitle.textContent = "Upload / Buat Soal Lokal";
+      requestModalSubtitle.textContent = "Tersimpan langsung di browser perangkat ini dan langsung bisa dipakai di Dashboard. Nanti bisa di-Upload ke Cloud kapan saja.";
+      submitRequestBtn.innerHTML = '<i data-icon="save"></i>Simpan ke Soal Lokal';
       reqSetName.value = "";
       draftQuestions = [];
+    } else if (mode === "local-edit" && sourceSet) {
+      requestModalTitle.textContent = `Edit Soal Lokal: ${sourceSet.name}`;
+      requestModalSubtitle.textContent = "Perubahan langsung tersimpan di browser perangkat ini.";
+      submitRequestBtn.innerHTML = '<i data-icon="save"></i>Simpan Perubahan Lokal';
+      reqSetName.value = sourceSet.name;
+      draftQuestions = cloneQuestions(sourceSet.questions);
+    } else if (mode === "update" && sourceSet) {
+      requestModalTitle.textContent = `Ajukan Edit Cloud: ${sourceSet.name}`;
+      requestModalSubtitle.textContent = "Ubah nama, ganti file, atau edit butir soal lalu kirim ke peninjauan Cloud.";
+      submitRequestBtn.innerHTML = '<i data-icon="send"></i>Kirim Pengajuan Edit';
+      reqSetName.value = sourceSet.name;
+      draftQuestions = cloneQuestions(sourceSet.questions);
+    } else {
+      // mode === "create" (either fresh or from local "Upload ke Cloud"!)
+      requestModalTitle.textContent = sourceSet ? `Upload ke Cloud: ${sourceSet.name}` : "Ajukan Paket Soal ke Cloud";
+      requestModalSubtitle.textContent = "Paket soal akan dikirim ke antrean persetujuan agar tersedia lintas perangkat di Bank Soal Cloud.";
+      submitRequestBtn.innerHTML = '<i data-icon="cloud"></i>Kirim ke Cloud (Minta Approval)';
+      reqSetName.value = sourceSet ? sourceSet.name : "";
+      draftQuestions = sourceSet ? cloneQuestions(sourceSet.questions) : [];
+      editorTargetSetId = null;
     }
 
+    window.renderIcons(submitRequestBtn);
     renderDraftQuestions();
     requestEditorModal.classList.remove("hidden");
     reqSetName.focus();
   }
 
-  function closeRequestEditor() {
+  function closeEditorModal() {
     requestEditorModal.classList.add("hidden");
     closeQuestionInlineForm();
   }
@@ -437,7 +532,7 @@
 
     const reason = await dialog.showPromptDialog({
       title: `Ajukan Hapus "${set.name}"?`,
-      message: "Paket soal tidak langsung terhapus — permintaan akan dikirim ke peninjauan terlebih dahulu. Tuliskan nama/alasan penghapusan:",
+      message: "Paket soal Cloud tidak langsung terhapus — permintaan akan dikirim ke peninjauan terlebih dahulu. Tuliskan alasan penghapusan:",
       inputLabel: "Alasan penghapusan",
       inputPlaceholder: "Contoh: Paket duplikat / soal sudah kedaluwarsa",
       confirmText: "Kirim Pengajuan Hapus",
@@ -466,7 +561,7 @@
     }
   }
 
-  async function submitCreateOrEditRequest() {
+  async function handleEditorSubmit() {
     clearReqMsg();
     const proposedName = reqSetName.value.trim();
     if (!proposedName) {
@@ -478,11 +573,45 @@
       return;
     }
 
+    // Local save path
+    if (editorMode === "local-create" || editorMode === "local-edit") {
+      const now = new Date().toISOString();
+      if (editorMode === "local-edit" && editorTargetSetId) {
+        const target = localSets.find((s) => s.id === editorTargetSetId);
+        if (target) {
+          target.name = proposedName;
+          target.questions = cloneQuestions(draftQuestions);
+          target.updatedAt = now;
+        }
+      } else {
+        const newLocal = {
+          id: `lokal-${createQuestionSetId()}`,
+          name: proposedName,
+          questions: cloneQuestions(draftQuestions),
+          createdAt: now,
+          updatedAt: now,
+        };
+        localSets.unshift(newLocal);
+      }
+
+      if (!saveLocalUserSets(localSets)) {
+        showReqMsg("Gagal menyimpan lokal — penyimpanan browser mungkin penuh.", "error");
+        return;
+      }
+
+      closeEditorModal();
+      renderLocalBank();
+      switchTab("local");
+      showBanner(`Paket lokal "${proposedName}" (${draftQuestions.length} soal) tersimpan! Bisa langsung dipakai di Dashboard atau di-Upload ke Cloud.`, "success");
+      return;
+    }
+
+    // Cloud request path ("create" or "update")
     submitRequestBtn.disabled = true;
     try {
       const payload = {
-        action: requestMode,
-        targetSetId: requestTargetSetId,
+        action: editorMode,
+        targetSetId: editorTargetSetId,
         proposedName,
         proposedQuestions: draftQuestions,
         requesterName: reqRequesterName.value.trim() || "Pengguna",
@@ -497,11 +626,11 @@
       if (!res.ok) throw new Error(data?.error || `Server error (${res.status})`);
       if (data?.request?.id) saveRequestId(data.request.id);
 
-      closeRequestEditor();
+      closeEditorModal();
       showBanner(
-        requestMode === "create"
-          ? `Pengajuan paket baru "${proposedName}" (${draftQuestions.length} soal) berhasil dikirim! Menunggu persetujuan.`
-          : `Pengajuan edit "${proposedName}" berhasil dikirim! Menunggu persetujuan.`,
+        editorMode === "create"
+          ? `Pengajuan upload ke Cloud "${proposedName}" (${draftQuestions.length} soal) berhasil dikirim! Menunggu persetujuan.`
+          : `Pengajuan edit Cloud "${proposedName}" berhasil dikirim! Menunggu persetujuan.`,
         "success",
       );
       await loadMyRequests();
@@ -517,36 +646,90 @@
 
   function switchTab(tab) {
     const isOfficial = tab === "official";
+    const isLocal = tab === "local";
+    const isReq = tab === "requests";
+
     tabOfficialBtn.classList.toggle("active", isOfficial);
     tabOfficialBtn.setAttribute("aria-selected", String(isOfficial));
-    tabMyRequestsBtn.classList.toggle("active", !isOfficial);
-    tabMyRequestsBtn.setAttribute("aria-selected", String(!isOfficial));
+    tabLocalBtn.classList.toggle("active", isLocal);
+    tabLocalBtn.setAttribute("aria-selected", String(isLocal));
+    tabMyRequestsBtn.classList.toggle("active", isReq);
+    tabMyRequestsBtn.setAttribute("aria-selected", String(isReq));
+
     officialBankSection.classList.toggle("hidden", !isOfficial);
-    myRequestsSection.classList.toggle("hidden", isOfficial);
-    if (!isOfficial) loadMyRequests();
+    localBankSection.classList.toggle("hidden", !isLocal);
+    myRequestsSection.classList.toggle("hidden", !isReq);
+
+    if (isReq) loadMyRequests();
   }
 
   tabOfficialBtn.addEventListener("click", () => switchTab("official"));
+  tabLocalBtn.addEventListener("click", () => switchTab("local"));
   tabMyRequestsBtn.addEventListener("click", () => switchTab("requests"));
   bankSearchInput.addEventListener("input", renderOfficialBank);
+
   refreshBankPageBtn.addEventListener("click", () => {
+    localSets = loadLocalUserSets();
+    renderLocalBank();
     loadOfficialBank({ silent: false });
     loadMyRequests();
   });
-  openNewRequestBtn.addEventListener("click", () => openRequestEditor("create"));
+
+  openNewLocalBtn.addEventListener("click", () => openEditorModal("local-create"));
+  openNewRequestBtn.addEventListener("click", () => openEditorModal("create"));
+
+  quickLocalFileInput.addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      const loaded = await readQuestionFile(file);
+      const now = new Date().toISOString();
+      const name = file.name.replace(/\.(json|csv)$/i, "");
+      localSets.unshift({
+        id: `lokal-${createQuestionSetId()}`,
+        name,
+        questions: loaded,
+        createdAt: now,
+        updatedAt: now,
+      });
+      if (!saveLocalUserSets(localSets)) {
+        localSets.shift();
+        throw new Error("Penyimpanan browser penuh.");
+      }
+      renderLocalBank();
+      showBanner(`File "${file.name}" (${loaded.length} soal) tersimpan di Soal Lokal! Langsung bisa dipakai di Dashboard atau di-Upload ke Cloud.`, "success");
+    } catch (error) {
+      showBanner(`Gagal impor lokal: ${error.message}`, "error");
+    } finally {
+      quickLocalFileInput.value = "";
+    }
+  });
 
   officialBankList.addEventListener("click", (event) => {
     const btn = event.target.closest("button[data-act]");
     if (!btn) return;
     const id = btn.dataset.id;
     const act = btn.dataset.act;
+    const set = officialSets.find((s) => s.id === id);
     if (act === "use") useSetInDashboard(id);
-    if (act === "preview") openPreview(id);
-    if (act === "req-edit") {
-      const set = officialSets.find((s) => s.id === id);
-      if (set) openRequestEditor("update", set);
-    }
+    if (act === "preview") openPreview(set);
+    if (act === "req-edit" && set) openEditorModal("update", set);
     if (act === "req-delete") submitDeleteRequest(id);
+  });
+
+  localBankList.addEventListener("click", (event) => {
+    const btn = event.target.closest("button[data-lact]");
+    if (!btn) return;
+    const id = btn.dataset.id;
+    const act = btn.dataset.lact;
+    const set = localSets.find((s) => s.id === id);
+    if (!set) return;
+    if (act === "use") useSetInDashboard(id);
+    if (act === "upcloud") openEditorModal("create", set);
+    if (act === "preview") openPreview(set);
+    if (act === "edit") openEditorModal("local-edit", set);
+    if (act === "download") downloadJsonFile(set.questions, `${set.name.replace(/[^a-z0-9-_]+/gi, "_")}.json`);
+    if (act === "delete") deleteLocalSet(id);
   });
 
   closePreviewModalBtn.addEventListener("click", closePreview);
@@ -558,12 +741,12 @@
     if (e.target === previewModal) closePreview();
   });
 
-  closeRequestModalBtn.addEventListener("click", closeRequestEditor);
-  cancelRequestModalBtn.addEventListener("click", closeRequestEditor);
+  closeRequestModalBtn.addEventListener("click", closeEditorModal);
+  cancelRequestModalBtn.addEventListener("click", closeEditorModal);
   requestEditorModal.addEventListener("click", (e) => {
-    if (e.target === requestEditorModal) closeRequestEditor();
+    if (e.target === requestEditorModal) closeEditorModal();
   });
-  submitRequestBtn.addEventListener("click", submitCreateOrEditRequest);
+  submitRequestBtn.addEventListener("click", handleEditorSubmit);
 
   reqFileInput.addEventListener("change", async (e) => {
     clearReqMsg();
@@ -646,13 +829,15 @@
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       if (!previewModal.classList.contains("hidden")) closePreview();
-      else if (!requestEditorModal.classList.contains("hidden")) closeRequestEditor();
+      else if (!requestEditorModal.classList.contains("hidden")) closeEditorModal();
     }
   });
 
   // Boot
   officialSets = loadLocalBankCache();
+  localSets = loadLocalUserSets();
   renderOfficialBank();
+  renderLocalBank();
   loadOfficialBank({ silent: true });
   loadMyRequests();
 })();

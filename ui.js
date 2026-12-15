@@ -5,6 +5,7 @@
     file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/>',
     database: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 4 18 4 18 0V5M3 12c0 4 18 4 18 0"/>',
     upload: '<path d="M7 17H5a4 4 0 0 1-1-7 8 8 0 0 1 15-2 5 5 0 0 1 0 10h-2M12 21V11m-4 4 4-4 4 4"/>',
+    cloud: '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z"/>',
     download: '<path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/>',
     cap: '<path d="m2 8 10-5 10 5-10 5zM6 10v7l6 3 6-3v-7M22 8v8"/>',
     book: '<path d="M12 5v16M12 5C9 2 5 3 2 3v16c4-1 7 0 10 2 3-2 6-3 10-2V3c-3 0-7-1-10 2"/>',
@@ -71,6 +72,33 @@
 
   renderIcons();
   wireDropzones();
+
+  // Live realtime clock for .app-topbar
+  const clockDateEl = document.getElementById('realtimeDate');
+  const clockTimeEl = document.getElementById('realtimeTime');
+  if (clockDateEl || clockTimeEl) {
+    const updateClock = () => {
+      const now = new Date();
+      if (clockDateEl) {
+        clockDateEl.textContent = now.toLocaleDateString('id-ID', {
+          weekday: 'long',
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        });
+      }
+      if (clockTimeEl) {
+        clockTimeEl.textContent = now.toLocaleTimeString('id-ID', {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: false,
+        });
+      }
+    };
+    updateClock();
+    setInterval(updateClock, 1000);
+  }
 
   const guide = document.getElementById('guideDialog');
   if (guide) {

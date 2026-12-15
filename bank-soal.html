@@ -19,46 +19,59 @@
     </nav>
     <div class="sidebar-note">
       <div class="book-art" aria-hidden="true"><span></span><span></span><span></span></div>
-      <strong>Berbagi &amp; perbaiki<br>soal bersama.</strong>
-      <p>Pilih paket soal untuk latihan, atau ajukan penambahan/perubahan soal agar ditinjau sebelum dipublikasikan.</p>
+      <strong>Simpan lokal dulu,<br>up ke Cloud kapan saja.</strong>
+      <p>Upload soal langsung ke perangkat untuk latihan cepat, atau ajukan ke Bank Soal Cloud agar bisa dipakai lintas perangkat.</p>
       <span class="note-tag">Bebas akses tanpa login</span>
     </div>
-    <div class="sidebar-footer"><span class="online-dot"></span> Bank Soal Terpusat</div>
+    <div class="sidebar-footer"><span class="online-dot"></span> Bank Soal Cloud &amp; Lokal</div>
   </aside>
 
   <div class="container">
-    <header class="page-header">
-      <div>
+    <header class="app-topbar">
+      <div class="topbar-title-group">
         <h1>Bank Soal</h1>
-        <p>Telusuri paket soal resmi untuk dipakai di Dashboard, atau ajukan penambahan, perbaikan, maupun penghapusan soal.</p>
+        <p>Kelola soal lokal di perangkatmu, pilih paket resmi Cloud, atau ajukan penambahan &amp; perubahan ke Cloud.</p>
       </div>
-      <span id="bankCloudBadge" class="workspace-badge"><i data-icon="database"></i><span>Memuat Bank Soal...</span></span>
+      <div class="topbar-right">
+        <div class="topbar-clock" aria-label="Waktu saat ini">
+          <i data-icon="clock"></i>
+          <div class="topbar-clock-copy">
+            <span id="realtimeTime" class="topbar-clock-time">--:--:--</span>
+            <span id="realtimeDate" class="topbar-clock-date">Memuat tanggal...</span>
+          </div>
+        </div>
+        <span id="bankCloudBadge" class="workspace-badge"><i data-icon="database"></i><span>Memuat Bank Soal...</span></span>
+      </div>
     </header>
 
     <section class="panel" id="bankMainPanel">
       <div class="page-tabs-bar">
         <div class="page-tabs" role="tablist">
           <button id="tabOfficialBtn" class="page-tab active" type="button" role="tab" aria-selected="true">
-            <i data-icon="database"></i>Daftar Bank Soal <span id="officialCountPill" class="tab-pill">0</span>
+            <i data-icon="cloud"></i>Bank Soal Cloud <span id="officialCountPill" class="tab-pill">0</span>
+          </button>
+          <button id="tabLocalBtn" class="page-tab" type="button" role="tab" aria-selected="false">
+            <i data-icon="file"></i>Soal Lokal <span id="localCountPill" class="tab-pill">0</span>
           </button>
           <button id="tabMyRequestsBtn" class="page-tab" type="button" role="tab" aria-selected="false">
-            <i data-icon="inbox"></i>Pengajuan Saya <span id="myRequestsCountPill" class="tab-pill">0</span>
+            <i data-icon="inbox"></i>Pengajuan Cloud <span id="myRequestsCountPill" class="tab-pill">0</span>
           </button>
         </div>
         <div class="actions">
           <button id="refreshBankPageBtn" type="button" class="secondary small-button"><i data-icon="refresh"></i>Muat Ulang</button>
-          <button id="openNewRequestBtn" type="button" class="primary"><i data-icon="plus"></i>Ajukan Paket Soal Baru</button>
+          <button id="openNewLocalBtn" type="button" class="secondary"><i data-icon="upload"></i>Upload Lokal</button>
+          <button id="openNewRequestBtn" type="button" class="primary"><i data-icon="cloud"></i>Ajukan ke Cloud</button>
         </div>
       </div>
 
       <div id="bankPageBanner" class="upload-message hidden" role="status"></div>
 
-      <!-- TAB 1: Official Bank Soal -->
+      <!-- TAB 1: Official Cloud Bank Soal -->
       <div id="officialBankSection">
         <div class="bank-page-toolbar">
           <div class="input-icon">
             <i data-icon="search"></i>
-            <input id="bankSearchInput" type="text" placeholder="Cari paket soal..." />
+            <input id="bankSearchInput" type="text" placeholder="Cari paket soal Cloud..." />
           </div>
           <div class="sample-inline-links">
             <a href="sample-soal.csv" download><i data-icon="download"></i>Contoh CSV</a>
@@ -68,9 +81,21 @@
         <div id="officialBankList" class="bank-cards-grid"></div>
       </div>
 
-      <!-- TAB 2: User's Submitted Requests -->
+      <!-- TAB 2: Local Device Bank Soal -->
+      <div id="localBankSection" class="hidden">
+        <div class="bank-page-toolbar">
+          <p class="section-helper" style="margin:0;">Disimpan langsung di browser perangkat ini dan langsung muncul di Dashboard. Kapan pun siap dibagikan, klik <strong>Upload ke Cloud</strong> pada paket soalnya.</p>
+          <label for="quickLocalFileInput" class="upload-button" style="cursor:pointer;margin:0;position:relative;overflow:hidden;">
+            <i data-icon="upload"></i>Impor Cepat JSON / CSV
+            <input id="quickLocalFileInput" type="file" accept=".json,.csv" style="position:absolute;inset:0;opacity:0;cursor:pointer;" />
+          </label>
+        </div>
+        <div id="localBankList" class="bank-cards-grid"></div>
+      </div>
+
+      <!-- TAB 3: User's Submitted Cloud Requests -->
       <div id="myRequestsSection" class="hidden">
-        <p class="section-helper">Menampilkan status pengajuan penambahan, edit, atau hapus paket soal yang dikirim dari browser ini.</p>
+        <p class="section-helper">Menampilkan status pengajuan tambah, edit, atau hapus paket soal Cloud yang dikirim dari browser ini.</p>
         <div id="myRequestsList" class="requests-list"></div>
       </div>
     </section>
@@ -95,7 +120,7 @@
     </div>
   </div>
 
-  <!-- Request Create / Edit Modal -->
+  <!-- Unified Editor Modal (Local Create/Edit + Cloud Request Create/Update) -->
   <div id="requestEditorModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="requestModalTitle">
     <div class="modal-panel">
       <div class="modal-header">
@@ -107,20 +132,22 @@
         <button id="closeRequestModalBtn" type="button" class="icon-button" aria-label="Tutup">&times;</button>
       </div>
 
-      <div class="editor-two-col">
-        <div class="field">
-          <label for="reqSetName">Nama Paket Soal</label>
-          <input id="reqSetName" type="text" placeholder="Contoh: UTS Basis Data 2026" />
-        </div>
-        <div class="field">
-          <label for="reqRequesterName">Nama Pengusul</label>
-          <input id="reqRequesterName" type="text" placeholder="Nama kamu (opsional)" />
-        </div>
+      <div class="field">
+        <label for="reqSetName">Nama Paket Soal</label>
+        <input id="reqSetName" type="text" placeholder="Contoh: UTS Basis Data 2026" />
       </div>
 
-      <div class="field">
-        <label for="reqNote">Catatan / Alasan Pengajuan <span class="optional-label">opsional</span></label>
-        <input id="reqNote" type="text" placeholder="Contoh: Perbaikan kunci jawaban nomor 4 / Tambah 10 soal bab baru" />
+      <div id="cloudMetaFields">
+        <div class="editor-two-col">
+          <div class="field">
+            <label for="reqRequesterName">Nama Pengusul</label>
+            <input id="reqRequesterName" type="text" placeholder="Nama kamu (opsional)" />
+          </div>
+          <div class="field">
+            <label for="reqNote">Catatan / Alasan Pengajuan <span class="optional-label">opsional</span></label>
+            <input id="reqNote" type="text" placeholder="Contoh: Perbaikan kunci nomor 4 / Tambah soal baru" />
+          </div>
+        </div>
       </div>
 
       <div class="field">
@@ -197,7 +224,7 @@
 
       <div class="modal-footer-bar">
         <button id="cancelRequestModalBtn" type="button" class="secondary">Batal</button>
-        <button id="submitRequestBtn" type="button" class="primary"><i data-icon="send"></i>Kirim Pengajuan Perubahan</button>
+        <button id="submitRequestBtn" type="button" class="primary"><i data-icon="send"></i>Kirim Pengajuan</button>
       </div>
     </div>
   </div>
@@ -224,14 +251,14 @@
       <span class="icon-tile"><i data-icon="book"></i></span>
       <div>
         <h2 id="guideTitle">Panduan Bank Soal</h2>
-        <p>Cara memakai soal dan mengajukan perubahan Bank Soal.</p>
+        <p>Mengelola soal lokal, memakai soal Cloud, dan mengajukan publikasi ke Cloud.</p>
       </div>
       <button id="closeGuideBtn" class="icon-button" type="button" aria-label="Tutup panduan">&times;</button>
     </div>
     <ol class="guide-steps">
-      <li><strong>Gunakan Paket Soal</strong><p>Klik <em>Gunakan di Dashboard</em> pada paket soal mana saja untuk langsung berlatih di Mode Belajar atau Simulasi Ujian.</p></li>
-      <li><strong>Ajukan Paket Baru / Edit / Hapus</strong><p>Pengguna bebas mengusulkan penambahan, perbaikan butir soal, atau penghapusan paket tanpa perlu login. Usulan akan masuk ke antrean peninjauan.</p></li>
-      <li><strong>Pantau Status Pengajuan</strong><p>Buka tab <em>Pengajuan Saya</em> untuk melihat apakah usulanmu masih menunggu, sudah disetujui, atau ditolak.</p></li>
+      <li><strong>Upload &amp; Latihan Lokal</strong><p>Buka tab <em>Soal Lokal</em> atau klik <em>Upload Lokal</em> untuk menyimpan paket soal langsung di perangkatmu. Paket lokal langsung bisa dipilih di Dashboard tanpa menunggu persetujuan.</p></li>
+      <li><strong>Upload ke Cloud Kapan Saja</strong><p>Jika paket lokal ingin dipakai di HP/laptop lain atau dibagikan, klik <em>Upload ke Cloud</em> pada paket tersebut agar masuk antrean persetujuan.</p></li>
+      <li><strong>Ajukan Edit / Hapus Soal Cloud</strong><p>Pada tab <em>Bank Soal Cloud</em>, kamu bebas memilih soal untuk latihan, atau klik <em>Ajukan Edit</em> / <em>Ajukan Hapus</em> dan pantau statusnya di tab <em>Pengajuan Cloud</em>.</p></li>
     </ol>
   </dialog>
 

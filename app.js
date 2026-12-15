@@ -8,10 +8,10 @@
     formatAnswerWithOption,
     cloneQuestions,
     questionImageHtml,
-    readQuestionFile,
     formatDate,
     loadLocalBankCache,
     saveLocalBankCache,
+    loadLocalUserSets,
   } = S;
 
   const SESSION_STORAGE_KEY = "examSessionState";
@@ -19,12 +19,9 @@
   const MAX_EXAM_VIOLATIONS = 3;
 
   // DOM References
-  const examTitleInput = document.getElementById("examTitle");
   const durationInput = document.getElementById("duration");
   const shuffleQuestionsInput = document.getElementById("shuffleQuestions");
   const shuffleOptionsInput = document.getElementById("shuffleOptions");
-  const questionFileInput = document.getElementById("questionFile");
-  const clearQuestionsBtn = document.getElementById("clearQuestionsBtn");
   const startStudyBtn = document.getElementById("startStudyBtn");
   const startExamBtn = document.getElementById("startExamBtn");
   const backToSetupBtn = document.getElementById("backToSetupBtn");
@@ -33,9 +30,6 @@
   const switchToExamBtn = document.getElementById("switchToExamBtn");
   const endExamBtn = document.getElementById("endExamBtn");
   const submitExamBtn = document.getElementById("submitExamBtn");
-  const questionCountLabel = document.getElementById("questionCount");
-  const selectedSetLabel = document.getElementById("selectedSetLabel");
-  const selectedSetMeta = document.getElementById("selectedSetMeta");
   const dashboardBankGrid = document.getElementById("dashboardBankGrid");
   const dashboardBankSearch = document.getElementById("dashboardBankSearch");
   const refreshDashboardBankBtn = document.getElementById("refreshDashboardBankBtn");
@@ -73,7 +67,6 @@
   const totalCount = document.getElementById("totalCount");
   const reviewCount = document.getElementById("reviewCount");
   const questionPalette = document.getElementById("questionPalette");
-  const uploadPlaceholder = document.getElementById("uploadPlaceholder");
   const uploadMessage = document.getElementById("uploadMessage");
   const prevQuestionBtn = document.getElementById("prevQuestionBtn");
   const nextQuestionBtn = document.getElementById("nextQuestionBtn");
@@ -92,7 +85,9 @@
   const lockdownToast = document.getElementById("lockdownToast");
 
   // State
-  let questionBank = [];
+  let cloudBank = [];
+  let localBank = [];
+  let questionBank = []; // Combined Cloud + Local sets for Dashboard selection
   let questionList = [];
   let fullQuestionBackup = null;
   let isRetrySubsetMode = false;
@@ -146,24 +141,16 @@
 
   /* ==================== BANK SOAL LOADING (READ-ONLY) ==================== */
 
+  function rebuildCombinedBank() {
+    localBank = loadLocalUserSets().map((item) => ({ ...item, _source: "local" }));
+    const cloudTagged = cloudBank.map((item) => ({ ...item, _source: "cloud" }));
+    questionBank = [...cloudTagged, ...localBank];
+  }
+
   function updateWorkspaceBadge(mode, text) {
     workspaceSyncBadge.classList.toggle("is-cloud", mode === "cloud");
     const span = workspaceSyncBadge.querySelector("span");
     if (span) span.textContent = text;
-  }
-
-  function updateSelectedSummary() {
-    questionCountLabel.textContent = questionList.length;
-    document.getElementById("reviewStep").classList.toggle("ready", questionList.length > 0);
-    if (questionList.length) {
-      selectedSetLabel.textContent = loadedSourceName || "Paket soal aktif";
-      const essayCount = questionList.filter((q) => q.type === "essay").length;
-      const mcCount = questionList.length - essayCount;
-      selectedSetMeta.innerHTML = `${mcCount} pilihan ganda${essayCount ? ` &bull; ${essayCount} esai` : ""}. Siap untuk <strong>Mode Belajar</strong> atau <strong>Simulasi Ujian</strong>.`;
-    } else {
-      selectedSetLabel.textContent = "Belum ada paket soal dipilih";
-      selectedSetMeta.innerHTML = "Pilih salah satu paket soal di atas untuk mulai <strong>Mode Belajar</strong> atau <strong>Simulasi Ujian</strong>.";
-    }
   }
 
   function renderDashboardBankGrid() {
@@ -174,8 +161,8 @@
     if (!questionBank.length) {
       dashboardBankGrid.innerHTML = `
         <div class="dashboard-bank-empty">
-          <strong>Belum ada paket soal di Bank Soal.</strong>
-          <p>Buka <a href="bank-soal.html">halaman Bank Soal</a> untuk mengusulkan paket baru, atau gunakan upload file sementara di bawah.</p>
+          <strong>Belum ada paket soal.</strong>
+          <p>Buka <a href="bank-soal.html">halaman Bank Soal</a> untuk upload soal lokal atau mengajukan paket ke Cloud.</p>
         </div>
       `;
       return;
@@ -194,10 +181,17 @@
       const isSelected = item.id === activeQuestionSetId;
       btn.setAttribute("aria-selected", String(isSelected));
       if (isSelected) btn.classList.add("is-selected");
+      const sourceBadge =
+        item._source === "local"
+          ? '<span class="source-badge is-local">Lokal</span>'
+          : '<span class="source-badge is-cloud">Cloud</span>';
       btn.innerHTML = `
         <div class="dbc-top">
           <strong>${sanitizeText(item.name)}</strong>
-          <span class="dbc-count">${item.questions.length} soal</span>
+          <div class="dbc-badges">
+            ${sourceBadge}
+            <span class="dbc-count">${item.questions.length} soal</span>
+          </div>
         </div>
         <small>Diperbarui ${formatDate(item.updatedAt)}</small>
       `;
@@ -216,13 +210,11 @@
       activeQuestionSetId = found.id;
       loadedSourceName = found.name;
       localStorage.setItem(SELECTED_BANK_SET_KEY, found.id);
-      uploadPlaceholder.textContent = "Tidak ada file sementara dipilih";
       resetQuestionState();
-      updateSelectedSummary();
       renderDashboardBankGrid();
       saveSession();
       if (!silent) {
-        showUploadMessage(`Paket "${found.name}" (${found.questions.length} soal) siap dikerjakan.`, "success");
+        showUploadMessage(`Paket "${found.name}" (${found.questions.length} soal) dipilih.`, "success");
       }
       return true;
     } catch (error) {
@@ -239,11 +231,11 @@
       try { data = await response.json(); } catch (_) {}
 
       if (response.ok && data && data.configured && Array.isArray(data.items)) {
-        questionBank = data.items.filter((item) => item && item.id && item.name && Array.isArray(item.questions));
-        saveLocalBankCache(questionBank);
-        updateWorkspaceBadge("cloud", `Cloud Bank Soal (${questionBank.length} paket)`);
+        cloudBank = data.items.filter((item) => item && item.id && item.name && Array.isArray(item.questions));
+        saveLocalBankCache(cloudBank);
+        rebuildCombinedBank();
+        updateWorkspaceBadge("cloud", `Cloud (${cloudBank.length}) · Lokal (${localBank.length})`);
 
-        // Apply pending selection from bank-soal.html if user just clicked "Gunakan Soal Ini"
         const preselected = localStorage.getItem(SELECTED_BANK_SET_KEY);
         if (activePanel === "setup" && preselected && questionBank.some((b) => b.id === preselected)) {
           if (activeQuestionSetId !== preselected || !questionList.length) {
@@ -254,18 +246,20 @@
         }
 
         renderDashboardBankGrid();
-        if (!silent) showUploadMessage(`Bank Soal berhasil dimuat ulang (${questionBank.length} paket).`, "success");
+        if (!silent) showUploadMessage(`Bank Soal diperbarui (${cloudBank.length} Cloud, ${localBank.length} Lokal).`, "success");
         return;
       }
 
+      rebuildCombinedBank();
       if (response.status === 503 || response.status === 404) {
-        updateWorkspaceBadge("local", "Mode Lokal");
+        updateWorkspaceBadge("local", `Mode Lokal (${localBank.length} paket)`);
       } else {
         updateWorkspaceBadge("local", "Gagal memuat Cloud");
         if (!silent) showUploadMessage(data?.error || "Gagal memuat Bank Soal dari server.", "error");
       }
     } catch (_) {
-      updateWorkspaceBadge("local", questionBank.length ? "Cache Offline" : "Mode Lokal");
+      rebuildCombinedBank();
+      updateWorkspaceBadge("local", questionBank.length ? `Offline (${questionBank.length} paket)` : "Mode Lokal");
       if (!silent) showUploadMessage("Tidak dapat terhubung ke server. Menampilkan cache lokal.", "error");
     } finally {
       refreshDashboardBankBtn.disabled = false;
@@ -296,7 +290,6 @@
     if (Array.isArray(fullQuestionBackup) && fullQuestionBackup.length) {
       questionList = cloneQuestions(fullQuestionBackup);
       fullQuestionBackup = null;
-      updateSelectedSummary();
     }
     isRetrySubsetMode = false;
   }
@@ -337,7 +330,6 @@
       version: 3,
       panel: activePanel,
       mode: sessionMode,
-      examTitle: examTitleInput.value,
       duration: durationInput.value,
       shuffleQuestions: shuffleQuestionsInput.checked,
       shuffleOptions: shuffleOptionsInput.checked,
@@ -378,7 +370,6 @@
     if (!stored || ![1, 2, 3].includes(stored.version)) return;
 
     sessionMode = stored.mode === "study" ? "study" : "exam";
-    examTitleInput.value = typeof stored.examTitle === "string" ? stored.examTitle : "";
     if (stored.duration != null && stored.duration !== "") durationInput.value = stored.duration;
     shuffleQuestionsInput.checked = Boolean(stored.shuffleQuestions);
     shuffleOptionsInput.checked = Boolean(stored.shuffleOptions);
@@ -436,8 +427,6 @@
       ? stored.essayGrades.slice(0, questionList.length).map((v) => (typeof v === "number" && v >= 0 && v <= 100 ? v : null))
       : [];
     while (essayGrades.length < questionList.length) essayGrades.push(null);
-
-    updateSelectedSummary();
 
     const panel = ["setup", "exam", "result"].includes(stored.panel) ? stored.panel : "setup";
     if (panel === "result" && questionList.length) {
@@ -1085,7 +1074,6 @@
     examViolations = [];
     examForcedByViolation = false;
     currentQuestionIndex = 0;
-    updateSelectedSummary();
   }
 
   async function startStudyMode(customSubset = null) {
@@ -1093,7 +1081,7 @@
     if (!customSubset && !questionList.length) {
       await dialog.showAlertDialog({
         title: "Paket Soal Belum Dipilih",
-        message: "Pilih salah satu paket soal di Dashboard (atau upload file sementara) untuk memulai Mode Belajar.",
+        message: "Pilih salah satu paket soal di Dashboard untuk memulai Mode Belajar.",
         confirmText: "Oke",
         tone: "warning",
       });
@@ -1116,7 +1104,7 @@
       questionList = prepareSessionQuestions(questionList);
     }
 
-    examNameLabel.textContent = examTitleInput.value.trim() || loadedSourceName || "Sesi Belajar";
+    examNameLabel.textContent = loadedSourceName || "Sesi Belajar";
     initializeSessionState();
     applySessionModeUI();
     renderCurrentQuestion();
@@ -1159,7 +1147,7 @@
     requestAppFullscreen();
 
     const duration = Number(durationInput.value) || 30;
-    const title = examTitleInput.value.trim() || loadedSourceName || "Simulasi Ujian";
+    const title = loadedSourceName || "Simulasi Ujian";
 
     if (shuffleQuestionsInput.checked || shuffleOptionsInput.checked) {
       fullQuestionBackup = cloneQuestions(questionList);
@@ -1372,48 +1360,6 @@
   dashboardBankSearch.addEventListener("input", renderDashboardBankGrid);
   refreshDashboardBankBtn.addEventListener("click", () => fetchCloudBank({ silent: false }));
 
-  questionFileInput.addEventListener("change", async (event) => {
-    clearUploadMessage();
-    const file = event.target.files[0];
-    if (!file) {
-      uploadPlaceholder.textContent = "Tidak ada file sementara dipilih";
-      return;
-    }
-    try {
-      const loaded = await readQuestionFile(file);
-      fullQuestionBackup = null;
-      isRetrySubsetMode = false;
-      questionList = loaded;
-      activeQuestionSetId = null;
-      loadedSourceName = `${file.name} (Sementara)`;
-      uploadPlaceholder.textContent = file.name;
-      resetQuestionState();
-      updateSelectedSummary();
-      renderDashboardBankGrid();
-      saveSession();
-      showUploadMessage(`Memuat ${loaded.length} soal sementara dari "${file.name}".`, "success");
-    } catch (error) {
-      showUploadMessage(`Gagal memuat file: ${error.message}`, "error");
-    } finally {
-      questionFileInput.value = "";
-    }
-  });
-
-  clearQuestionsBtn.addEventListener("click", async () => {
-    fullQuestionBackup = null;
-    questionList = [];
-    activeQuestionSetId = null;
-    loadedSourceName = null;
-    localStorage.removeItem(SELECTED_BANK_SET_KEY);
-    uploadPlaceholder.textContent = "Tidak ada file sementara dipilih";
-    resetQuestionState();
-    updateSelectedSummary();
-    renderDashboardBankGrid();
-    clearUploadMessage();
-    saveSession();
-  });
-
-  examTitleInput.addEventListener("input", saveSession);
   durationInput.addEventListener("input", saveSession);
   shuffleQuestionsInput.addEventListener("change", saveSession);
   shuffleOptionsInput.addEventListener("change", saveSession);
@@ -1495,10 +1441,10 @@
   });
 
   // Boot
-  questionBank = loadLocalBankCache();
+  cloudBank = loadLocalBankCache();
+  rebuildCombinedBank();
   loadSession();
   renderDashboardBankGrid();
-  updateSelectedSummary();
   fetchCloudBank({ silent: true });
 
   window.addEventListener("pagehide", saveSession);

@@ -13,7 +13,7 @@
     downloadJsonFile,
   } = S;
 
-  const ADMIN_API = "/api/gate-9x4k7m";
+  const ADMIN_API = "/api/admin";
 
   // Views & Login
   const adminLoginView = document.getElementById("adminLoginView");
@@ -84,7 +84,7 @@
   let sets = [];
   let requests = [];
   let requestFilter = "pending";
-  let editingSetId = null; // null = create, string = update
+  let editingSetId = null;
   let draftQuestions = [];
   let editingQIdx = -1;
   let draftImage = "";
