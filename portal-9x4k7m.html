@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Panel Pengelola Bank Soal</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="admin-body">
+  <!-- Login View -->
+  <main id="adminLoginView" class="admin-login-wrap">
+    <section class="admin-login-card">
+      <div class="admin-login-head">
+        <span class="icon-tile large"><i data-icon="lock"></i></span>
+        <h1>Login Admin</h1>
+        <p>Masuk untuk mengelola Bank Soal dan menyetujui permintaan perubahan dari pengguna.</p>
+      </div>
+      <form id="adminLoginForm">
+        <div class="field">
+          <label for="adminUsername">Username</label>
+          <input id="adminUsername" type="text" autocomplete="username" value="admin" required />
+        </div>
+        <div class="field">
+          <label for="adminPassword">Password / PIN Admin</label>
+          <input id="adminPassword" type="password" autocomplete="current-password" placeholder="Masukkan password admin..." required />
+        </div>
+        <div id="adminLoginError" class="upload-message error hidden" role="alert"></div>
+        <button id="adminLoginSubmitBtn" type="submit" class="primary" style="width:100%;min-height:44px;">
+          <i data-icon="lock"></i>Masuk ke Panel Admin
+        </button>
+      </form>
+      <div class="admin-login-footer">
+        <a href="index.html" class="text-button"><i data-icon="home"></i>Kembali ke Dashboard</a>
+      </div>
+    </section>
+  </main>
+
+  <!-- Authenticated Admin Workspace -->
+  <div id="adminAppView" class="hidden">
+    <aside class="app-sidebar" aria-label="Navigasi admin">
+      <a class="brand" href="index.html"><span class="brand-mark" data-icon="cap"></span><span>Panel Admin</span></a>
+      <div class="nav-caption">KELOLA KONTEN</div>
+      <nav>
+        <button id="navAdminRequests" class="nav-item active" type="button"><i data-icon="inbox"></i>Permintaan <span id="sidebarPendingBadge" class="sidebar-badge hidden">0</span></button>
+        <button id="navAdminSets" class="nav-item" type="button"><i data-icon="database"></i>Bank Soal</button>
+        <a class="nav-item" href="index.html"><i data-icon="home"></i>Lihat Dashboard</a>
+        <a class="nav-item" href="bank-soal.html"><i data-icon="eye"></i>Lihat Bank Publik</a>
+      </nav>
+      <div class="sidebar-note">
+        <strong>Akses Penuh Admin</strong>
+        <p>Setiap perubahan langsung tersimpan di Supabase dan otomatis sinkron ke semua perangkat pengguna.</p>
+        <button id="adminLogoutBtn" type="button" class="danger" style="width:100%;margin-top:12px;"><i data-icon="exit"></i>Keluar (Logout)</button>
+      </div>
+    </aside>
+
+    <div class="container">
+      <header class="page-header">
+        <div>
+          <h1>Panel Admin Bank Soal</h1>
+          <p>Setujui atau tolak permintaan pengguna, serta tambah, edit, atau hapus paket maupun butir soal secara langsung.</p>
+        </div>
+        <div class="actions">
+          <span id="adminUserBadge" class="workspace-badge is-cloud"><i data-icon="shield"></i><span>admin</span></span>
+          <button id="adminRefreshBtn" type="button" class="secondary small-button"><i data-icon="refresh"></i>Muat Ulang</button>
+          <button id="adminLogoutTopBtn" type="button" class="danger small-button"><i data-icon="exit"></i>Logout</button>
+        </div>
+      </header>
+
+      <div class="admin-kpi-grid">
+        <div class="admin-kpi-card">
+          <span class="icon-tile"><i data-icon="inbox"></i></span>
+          <div>
+            <small>Permintaan Menunggu</small>
+            <strong id="kpiPendingCount">0</strong>
+          </div>
+        </div>
+        <div class="admin-kpi-card">
+          <span class="icon-tile study-tile"><i data-icon="database"></i></span>
+          <div>
+            <small>Total Paket Soal Resmi</small>
+            <strong id="kpiSetsCount">0</strong>
+          </div>
+        </div>
+        <div class="admin-kpi-card">
+          <span class="icon-tile"><i data-icon="file"></i></span>
+          <div>
+            <small>Total Butir Soal</small>
+            <strong id="kpiTotalQuestions">0</strong>
+          </div>
+        </div>
+      </div>
+
+      <div id="adminBanner" class="upload-message hidden" role="status"></div>
+
+      <!-- SECTION 1: Approval Queue -->
+      <section class="panel" id="adminRequestsSection">
+        <div class="page-tabs-bar">
+          <div class="section-heading" style="margin:0;">
+            <span class="icon-tile"><i data-icon="inbox"></i></span>
+            <div>
+              <h2>Antrean Permintaan Pengguna</h2>
+              <p>Tinjau detail soal yang diusulkan, lalu klik Setujui untuk langsung menerapkan ke Bank Soal resmi.</p>
+            </div>
+          </div>
+          <div class="filter-pills" role="group" aria-label="Filter status permintaan">
+            <button type="button" class="filter-pill active" data-filter="pending">Menunggu</button>
+            <button type="button" class="filter-pill" data-filter="all">Semua</button>
+            <button type="button" class="filter-pill" data-filter="approved">Disetujui</button>
+            <button type="button" class="filter-pill" data-filter="rejected">Ditolak</button>
+          </div>
+        </div>
+        <div id="adminRequestsList" class="requests-list"></div>
+      </section>
+
+      <!-- SECTION 2: Direct Bank Soal Management -->
+      <section class="panel hidden" id="adminSetsSection">
+        <div class="page-tabs-bar">
+          <div class="section-heading" style="margin:0;">
+            <span class="icon-tile study-tile"><i data-icon="database"></i></span>
+            <div>
+              <h2>Kelola Bank Soal Resmi</h2>
+              <p>Tambah paket baru, edit nama, ubah butir soal satu per satu, ganti file, atau hapus paket secara langsung.</p>
+            </div>
+          </div>
+          <button id="adminCreateSetBtn" type="button" class="primary"><i data-icon="plus"></i>Tambah Paket Soal</button>
+        </div>
+
+        <div class="bank-page-toolbar">
+          <div class="input-icon">
+            <i data-icon="search"></i>
+            <input id="adminSetSearch" type="text" placeholder="Cari paket soal..." />
+          </div>
+        </div>
+        <div id="adminSetsList" class="bank-cards-grid"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Admin Set & Individual Question Editor Modal -->
+  <div id="adminSetEditorModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="adminEditorTitle">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <span class="icon-tile"><i data-icon="edit"></i></span>
+        <div>
+          <h2 id="adminEditorTitle">Tambah Paket Soal Baru</h2>
+          <p id="adminEditorSubtitle">Perubahan langsung disimpan ke Bank Soal resmi di Supabase.</p>
+        </div>
+        <button id="closeAdminEditorBtn" type="button" class="icon-button" aria-label="Tutup">&times;</button>
+      </div>
+
+      <div class="field">
+        <label for="admSetName">Nama Paket Soal</label>
+        <input id="admSetName" type="text" placeholder="Contoh: Bank Soal Kalkulus 1" />
+      </div>
+
+      <div class="field">
+        <label>Impor / Ganti Daftar Soal dari File (JSON / CSV)</label>
+        <label for="admFileInput" class="upload-file-label compact-dropzone">
+          <span class="upload-button"><i data-icon="upload"></i>Pilih atau Drop File JSON / CSV</span>
+          <span class="upload-placeholder" id="admFilePlaceholder">Opsional — bisa juga tambah/edit soal satu per satu di bawah</span>
+          <input id="admFileInput" type="file" accept=".json,.csv" />
+        </label>
+      </div>
+
+      <div id="admEditorMessage" class="upload-message hidden" role="status"></div>
+
+      <div class="question-builder-bar">
+        <h3>Daftar Butir Soal (<span id="admQuestionCount">0</span>)</h3>
+        <button id="admToggleAddQBtn" type="button" class="secondary small-button"><i data-icon="plus"></i>Tambah Butir Soal</button>
+      </div>
+
+      <form id="admQuestionForm" class="inline-q-form hidden">
+        <h4 id="admQFormTitle">Tambah Butir Soal</h4>
+        <div class="editor-two-col">
+          <div class="field">
+            <label for="aqType">Jenis Soal</label>
+            <select id="aqType">
+              <option value="multiple-choice">Pilihan Ganda</option>
+              <option value="essay">Esai</option>
+            </select>
+          </div>
+          <div id="aqChoiceCountWrap" class="field">
+            <label for="aqChoiceCount">Jumlah Pilihan</label>
+            <select id="aqChoiceCount">
+              <option value="3">3 Pilihan (ABC)</option>
+              <option value="4" selected>4 Pilihan (ABCD)</option>
+              <option value="5">5 Pilihan (ABCDE)</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="aqQuestion">Pertanyaan</label>
+          <textarea id="aqQuestion" rows="3" required></textarea>
+        </div>
+        <div class="field">
+          <label for="aqImageInput">Gambar Soal <span class="optional-label">opsional, maks 2 MB</span></label>
+          <input id="aqImageInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" />
+          <img id="aqImagePreview" class="question-image hidden" alt="Pratinjau gambar" />
+          <button id="aqRemoveImageBtn" type="button" class="secondary small-button hidden" style="align-self:flex-start;">Hapus Gambar</button>
+        </div>
+        <div id="aqChoicesWrap" class="choice-editor">
+          <div class="field"><label for="aqOptA">Pilihan A</label><input id="aqOptA" type="text" required /></div>
+          <div class="field"><label for="aqOptB">Pilihan B</label><input id="aqOptB" type="text" required /></div>
+          <div class="field"><label for="aqOptC">Pilihan C</label><input id="aqOptC" type="text" required /></div>
+          <div class="field"><label for="aqOptD">Pilihan D</label><input id="aqOptD" type="text" required /></div>
+          <div class="field hidden"><label for="aqOptE">Pilihan E</label><input id="aqOptE" type="text" disabled /></div>
+          <div class="field">
+            <label for="aqAnswer">Kunci Jawaban</label>
+            <select id="aqAnswer"><option>A</option><option>B</option><option>C</option><option>D</option></select>
+          </div>
+        </div>
+        <div id="aqEssayWrap" class="field hidden">
+          <label for="aqReference">Jawaban Acuan Esai (opsional)</label>
+          <textarea id="aqReference" rows="2"></textarea>
+        </div>
+        <div class="field">
+          <label for="aqExplanation">Pembahasan <span class="optional-label">opsional</span></label>
+          <textarea id="aqExplanation" rows="2"></textarea>
+        </div>
+        <div class="actions">
+          <button type="submit" class="primary small-button"><i data-icon="check"></i>Simpan Butir Soal</button>
+          <button id="aqCancelItemBtn" type="button" class="secondary small-button">Batal</button>
+        </div>
+      </form>
+
+      <div id="admQuestionList" class="editable-q-list"></div>
+
+      <div class="modal-footer-bar">
+        <button id="cancelAdminEditorBtn" type="button" class="secondary">Batal</button>
+        <button id="saveAdminSetBtn" type="button" class="primary"><i data-icon="save"></i>Simpan ke Bank Soal Cloud</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Request Detail Preview Modal -->
+  <div id="adminReqPreviewModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="adminReqPreviewTitle">
+    <div class="modal-panel modal-narrow">
+      <div class="modal-header">
+        <span class="icon-tile"><i data-icon="eye"></i></span>
+        <div>
+          <h2 id="adminReqPreviewTitle">Detail Usulan Soal</h2>
+          <p id="adminReqPreviewMeta"></p>
+        </div>
+        <button id="closeAdminReqPreviewBtn" type="button" class="icon-button" aria-label="Tutup">&times;</button>
+      </div>
+      <div id="adminReqPreviewBody" class="preview-question-list"></div>
+      <div class="modal-footer-bar" id="adminReqPreviewActions"></div>
+    </div>
+  </div>
+
+  <!-- Reusable App Dialog -->
+  <div id="appDialog" class="app-dialog-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="appDialogTitle" aria-describedby="appDialogMessage">
+    <div class="app-dialog-panel" tabindex="-1">
+      <div class="app-dialog-icon" id="appDialogIcon" aria-hidden="true">!</div>
+      <div class="app-dialog-copy">
+        <h2 id="appDialogTitle">Konfirmasi</h2>
+        <p id="appDialogMessage">Lanjutkan tindakan ini?</p>
+        <label id="appDialogInputLabel" class="app-dialog-input-label hidden" for="appDialogInput">Nama</label>
+        <input id="appDialogInput" class="app-dialog-input hidden" type="text" />
+      </div>
+      <div class="app-dialog-actions">
+        <button id="appDialogCancelBtn" type="button" class="secondary">Batal</button>
+        <button id="appDialogConfirmBtn" type="button" class="primary">Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="shared.js"></script>
+  <script src="ui.js"></script>
+  <script src="portal-9x4k7m.js"></script>
+</body>
+</html>

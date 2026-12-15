@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bank Soal — Simulasi Ujian</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#bankMainPanel">Lewati ke konten</a>
+
+  <aside class="app-sidebar" aria-label="Navigasi utama">
+    <a class="brand" href="index.html"><span class="brand-mark" data-icon="cap"></span><span>Simulasi Ujian</span></a>
+    <div class="nav-caption">MENU UTAMA</div>
+    <nav>
+      <a class="nav-item" href="index.html"><i data-icon="home"></i>Dashboard</a>
+      <a class="nav-item active" href="bank-soal.html" aria-current="page"><i data-icon="database"></i>Bank Soal</a>
+      <button id="navGuide" class="nav-item" type="button"><i data-icon="book"></i>Panduan</button>
+    </nav>
+    <div class="sidebar-note">
+      <div class="book-art" aria-hidden="true"><span></span><span></span><span></span></div>
+      <strong>Berbagi &amp; perbaiki<br>soal bersama.</strong>
+      <p>Pilih paket soal untuk latihan, atau ajukan penambahan/perubahan soal agar ditinjau sebelum dipublikasikan.</p>
+      <span class="note-tag">Bebas akses tanpa login</span>
+    </div>
+    <div class="sidebar-footer"><span class="online-dot"></span> Bank Soal Terpusat</div>
+  </aside>
+
+  <div class="container">
+    <header class="page-header">
+      <div>
+        <h1>Bank Soal</h1>
+        <p>Telusuri paket soal resmi untuk dipakai di Dashboard, atau ajukan penambahan, perbaikan, maupun penghapusan soal.</p>
+      </div>
+      <span id="bankCloudBadge" class="workspace-badge"><i data-icon="database"></i><span>Memuat Bank Soal...</span></span>
+    </header>
+
+    <section class="panel" id="bankMainPanel">
+      <div class="page-tabs-bar">
+        <div class="page-tabs" role="tablist">
+          <button id="tabOfficialBtn" class="page-tab active" type="button" role="tab" aria-selected="true">
+            <i data-icon="database"></i>Daftar Bank Soal <span id="officialCountPill" class="tab-pill">0</span>
+          </button>
+          <button id="tabMyRequestsBtn" class="page-tab" type="button" role="tab" aria-selected="false">
+            <i data-icon="inbox"></i>Pengajuan Saya <span id="myRequestsCountPill" class="tab-pill">0</span>
+          </button>
+        </div>
+        <div class="actions">
+          <button id="refreshBankPageBtn" type="button" class="secondary small-button"><i data-icon="refresh"></i>Muat Ulang</button>
+          <button id="openNewRequestBtn" type="button" class="primary"><i data-icon="plus"></i>Ajukan Paket Soal Baru</button>
+        </div>
+      </div>
+
+      <div id="bankPageBanner" class="upload-message hidden" role="status"></div>
+
+      <!-- TAB 1: Official Bank Soal -->
+      <div id="officialBankSection">
+        <div class="bank-page-toolbar">
+          <div class="input-icon">
+            <i data-icon="search"></i>
+            <input id="bankSearchInput" type="text" placeholder="Cari paket soal..." />
+          </div>
+          <div class="sample-inline-links">
+            <a href="sample-soal.csv" download><i data-icon="download"></i>Contoh CSV</a>
+            <a href="sample-soal-campuran.json" download><i data-icon="download"></i>Contoh JSON</a>
+          </div>
+        </div>
+        <div id="officialBankList" class="bank-cards-grid"></div>
+      </div>
+
+      <!-- TAB 2: User's Submitted Requests -->
+      <div id="myRequestsSection" class="hidden">
+        <p class="section-helper">Menampilkan status pengajuan penambahan, edit, atau hapus paket soal yang dikirim dari browser ini.</p>
+        <div id="myRequestsList" class="requests-list"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Preview Set Modal -->
+  <div id="previewModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="previewModalTitle">
+    <div class="modal-panel modal-narrow">
+      <div class="modal-header">
+        <span class="icon-tile"><i data-icon="eye"></i></span>
+        <div>
+          <h2 id="previewModalTitle">Pratinjau Paket Soal</h2>
+          <p id="previewModalMeta">0 soal</p>
+        </div>
+        <button id="closePreviewModalBtn" type="button" class="icon-button" aria-label="Tutup">&times;</button>
+      </div>
+      <div id="previewQuestionList" class="preview-question-list"></div>
+      <div class="modal-footer-bar">
+        <button id="useFromPreviewBtn" type="button" class="primary"><i data-icon="play"></i>Gunakan di Dashboard</button>
+        <button id="closePreviewFooterBtn" type="button" class="secondary">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Request Create / Edit Modal -->
+  <div id="requestEditorModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="requestModalTitle">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <span class="icon-tile"><i data-icon="edit"></i></span>
+        <div>
+          <h2 id="requestModalTitle">Ajukan Paket Soal Baru</h2>
+          <p id="requestModalSubtitle">Perubahan akan masuk ke antrean peninjauan dan aktif setelah disetujui.</p>
+        </div>
+        <button id="closeRequestModalBtn" type="button" class="icon-button" aria-label="Tutup">&times;</button>
+      </div>
+
+      <div class="editor-two-col">
+        <div class="field">
+          <label for="reqSetName">Nama Paket Soal</label>
+          <input id="reqSetName" type="text" placeholder="Contoh: UTS Basis Data 2026" />
+        </div>
+        <div class="field">
+          <label for="reqRequesterName">Nama Pengusul</label>
+          <input id="reqRequesterName" type="text" placeholder="Nama kamu (opsional)" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="reqNote">Catatan / Alasan Pengajuan <span class="optional-label">opsional</span></label>
+        <input id="reqNote" type="text" placeholder="Contoh: Perbaikan kunci jawaban nomor 4 / Tambah 10 soal bab baru" />
+      </div>
+
+      <div class="field">
+        <label>Impor / Ganti Daftar Soal dari File (JSON / CSV)</label>
+        <label for="reqFileInput" class="upload-file-label compact-dropzone">
+          <span class="upload-button"><i data-icon="upload"></i>Pilih atau Drop File JSON / CSV</span>
+          <span class="upload-placeholder" id="reqFilePlaceholder">Opsional — bisa juga tambah/edit soal satu per satu di bawah</span>
+          <input id="reqFileInput" type="file" accept=".json,.csv" />
+        </label>
+      </div>
+
+      <div id="reqEditorMessage" class="upload-message hidden" role="status"></div>
+
+      <div class="question-builder-bar">
+        <h3>Daftar Butir Soal (<span id="reqQuestionCount">0</span>)</h3>
+        <button id="toggleAddQuestionFormBtn" type="button" class="secondary small-button"><i data-icon="plus"></i>Tambah Butir Soal</button>
+      </div>
+
+      <form id="reqQuestionForm" class="inline-q-form hidden">
+        <h4 id="reqQuestionFormTitle">Tambah Butir Soal</h4>
+        <div class="editor-two-col">
+          <div class="field">
+            <label for="rqType">Jenis Soal</label>
+            <select id="rqType">
+              <option value="multiple-choice">Pilihan Ganda</option>
+              <option value="essay">Esai</option>
+            </select>
+          </div>
+          <div id="rqChoiceCountWrap" class="field">
+            <label for="rqChoiceCount">Jumlah Pilihan</label>
+            <select id="rqChoiceCount">
+              <option value="3">3 Pilihan (ABC)</option>
+              <option value="4" selected>4 Pilihan (ABCD)</option>
+              <option value="5">5 Pilihan (ABCDE)</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="rqQuestion">Pertanyaan</label>
+          <textarea id="rqQuestion" rows="3" required></textarea>
+        </div>
+        <div class="field">
+          <label for="rqImageInput">Gambar Soal <span class="optional-label">opsional, maks 2 MB</span></label>
+          <input id="rqImageInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" />
+          <img id="rqImagePreview" class="question-image hidden" alt="Pratinjau gambar" />
+          <button id="rqRemoveImageBtn" type="button" class="secondary small-button hidden" style="align-self:flex-start;">Hapus Gambar</button>
+        </div>
+        <div id="rqChoicesWrap" class="choice-editor">
+          <div class="field"><label for="rqOptA">Pilihan A</label><input id="rqOptA" type="text" required /></div>
+          <div class="field"><label for="rqOptB">Pilihan B</label><input id="rqOptB" type="text" required /></div>
+          <div class="field"><label for="rqOptC">Pilihan C</label><input id="rqOptC" type="text" required /></div>
+          <div class="field"><label for="rqOptD">Pilihan D</label><input id="rqOptD" type="text" required /></div>
+          <div class="field hidden"><label for="rqOptE">Pilihan E</label><input id="rqOptE" type="text" disabled /></div>
+          <div class="field">
+            <label for="rqAnswer">Kunci Jawaban</label>
+            <select id="rqAnswer"><option>A</option><option>B</option><option>C</option><option>D</option></select>
+          </div>
+        </div>
+        <div id="rqEssayWrap" class="field hidden">
+          <label for="rqReference">Jawaban Acuan Esai (opsional)</label>
+          <textarea id="rqReference" rows="2"></textarea>
+        </div>
+        <div class="field">
+          <label for="rqExplanation">Pembahasan <span class="optional-label">opsional</span></label>
+          <textarea id="rqExplanation" rows="2"></textarea>
+        </div>
+        <div class="actions">
+          <button id="rqSaveItemBtn" type="submit" class="primary small-button"><i data-icon="check"></i>Simpan Butir Soal</button>
+          <button id="rqCancelItemBtn" type="button" class="secondary small-button">Batal</button>
+        </div>
+      </form>
+
+      <div id="reqQuestionList" class="editable-q-list"></div>
+
+      <div class="modal-footer-bar">
+        <button id="cancelRequestModalBtn" type="button" class="secondary">Batal</button>
+        <button id="submitRequestBtn" type="button" class="primary"><i data-icon="send"></i>Kirim Pengajuan Perubahan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reusable App Dialog -->
+  <div id="appDialog" class="app-dialog-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="appDialogTitle" aria-describedby="appDialogMessage">
+    <div class="app-dialog-panel" tabindex="-1">
+      <div class="app-dialog-icon" id="appDialogIcon" aria-hidden="true">!</div>
+      <div class="app-dialog-copy">
+        <h2 id="appDialogTitle">Konfirmasi</h2>
+        <p id="appDialogMessage">Lanjutkan tindakan ini?</p>
+        <label id="appDialogInputLabel" class="app-dialog-input-label hidden" for="appDialogInput">Nama</label>
+        <input id="appDialogInput" class="app-dialog-input hidden" type="text" />
+      </div>
+      <div class="app-dialog-actions">
+        <button id="appDialogCancelBtn" type="button" class="secondary">Batal</button>
+        <button id="appDialogConfirmBtn" type="button" class="primary">Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <dialog id="guideDialog" class="guide-dialog" aria-labelledby="guideTitle">
+    <div class="modal-header">
+      <span class="icon-tile"><i data-icon="book"></i></span>
+      <div>
+        <h2 id="guideTitle">Panduan Bank Soal</h2>
+        <p>Cara memakai soal dan mengajukan perubahan Bank Soal.</p>
+      </div>
+      <button id="closeGuideBtn" class="icon-button" type="button" aria-label="Tutup panduan">&times;</button>
+    </div>
+    <ol class="guide-steps">
+      <li><strong>Gunakan Paket Soal</strong><p>Klik <em>Gunakan di Dashboard</em> pada paket soal mana saja untuk langsung berlatih di Mode Belajar atau Simulasi Ujian.</p></li>
+      <li><strong>Ajukan Paket Baru / Edit / Hapus</strong><p>Pengguna bebas mengusulkan penambahan, perbaikan butir soal, atau penghapusan paket tanpa perlu login. Usulan akan masuk ke antrean peninjauan.</p></li>
+      <li><strong>Pantau Status Pengajuan</strong><p>Buka tab <em>Pengajuan Saya</em> untuk melihat apakah usulanmu masih menunggu, sudah disetujui, atau ditolak.</p></li>
+    </ol>
+  </dialog>
+
+  <script src="shared.js"></script>
+  <script src="ui.js"></script>
+  <script src="bank-soal.js"></script>
+</body>
+</html>
