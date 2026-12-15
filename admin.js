@@ -27,17 +27,21 @@
   // App UI
   const navAdminRequests = document.getElementById("navAdminRequests");
   const navAdminSets = document.getElementById("navAdminSets");
+  const navAdminPractice = document.getElementById("navAdminPractice");
   const sidebarPendingBadge = document.getElementById("sidebarPendingBadge");
   const adminUserBadge = document.getElementById("adminUserBadge");
   const adminRefreshBtn = document.getElementById("adminRefreshBtn");
   const adminLogoutBtn = document.getElementById("adminLogoutBtn");
   const adminLogoutTopBtn = document.getElementById("adminLogoutTopBtn");
+  const adminKpiGrid = document.getElementById("adminKpiGrid");
   const kpiPendingCount = document.getElementById("kpiPendingCount");
   const kpiSetsCount = document.getElementById("kpiSetsCount");
   const kpiTotalQuestions = document.getElementById("kpiTotalQuestions");
   const adminBanner = document.getElementById("adminBanner");
   const adminRequestsSection = document.getElementById("adminRequestsSection");
   const adminSetsSection = document.getElementById("adminSetsSection");
+  const adminPracticeSection = document.getElementById("adminPracticeSection");
+  const adminPracticeFrame = document.getElementById("adminPracticeFrame");
   const adminRequestsList = document.getElementById("adminRequestsList");
   const adminSetsList = document.getElementById("adminSetsList");
   const adminSetSearch = document.getElementById("adminSetSearch");
@@ -564,12 +568,34 @@
 
   /* ==================== NAV & EVENTS ==================== */
 
+  function syncEmbeddedPracticeFrame() {
+    if (!adminPracticeFrame.getAttribute("src")) return;
+    try {
+      adminPracticeFrame.contentWindow?.postMessage("refresh-bank", window.location.origin);
+    } catch (_) {}
+  }
+
   function switchSection(section) {
     const isReq = section === "requests";
+    const isSets = section === "sets";
+    const isPractice = section === "practice";
+
     navAdminRequests.classList.toggle("active", isReq);
-    navAdminSets.classList.toggle("active", !isReq);
+    navAdminSets.classList.toggle("active", isSets);
+    navAdminPractice.classList.toggle("active", isPractice);
+
     adminRequestsSection.classList.toggle("hidden", !isReq);
-    adminSetsSection.classList.toggle("hidden", isReq);
+    adminSetsSection.classList.toggle("hidden", !isSets);
+    adminPracticeSection.classList.toggle("hidden", !isPractice);
+    adminKpiGrid.classList.toggle("hidden", isPractice);
+
+    if (isPractice) {
+      if (!adminPracticeFrame.getAttribute("src")) {
+        adminPracticeFrame.src = "index.html?embed=1";
+      } else {
+        syncEmbeddedPracticeFrame();
+      }
+    }
   }
 
   adminLoginForm.addEventListener("submit", async (e) => {
@@ -593,6 +619,8 @@
 
   async function doLogout() {
     try { await apiCall("POST", "?action=logout"); } catch (_) {}
+    adminPracticeFrame.removeAttribute("src");
+    switchSection("requests");
     showLoginView();
   }
 
@@ -600,7 +628,11 @@
   adminLogoutTopBtn.addEventListener("click", doLogout);
   navAdminRequests.addEventListener("click", () => switchSection("requests"));
   navAdminSets.addEventListener("click", () => switchSection("sets"));
-  adminRefreshBtn.addEventListener("click", () => loadAdminData({ silent: false }));
+  navAdminPractice.addEventListener("click", () => switchSection("practice"));
+  adminRefreshBtn.addEventListener("click", () => {
+    loadAdminData({ silent: false });
+    syncEmbeddedPracticeFrame();
+  });
   adminCreateSetBtn.addEventListener("click", () => openSetEditor(null));
   adminSetSearch.addEventListener("input", renderSets);
 

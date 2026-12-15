@@ -1945,6 +1945,28 @@ body.exam-shielded .container {
   color: #fff;
 }
 
+/* Embedded Practice View inside /admin */
+.admin-practice-section { padding: 0; background: transparent; border: none; box-shadow: none; }
+.admin-practice-frame {
+  width: 100%;
+  min-height: calc(100svh - 150px);
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  display: block;
+}
+body.is-embedded { background: transparent; }
+body.is-embedded .app-sidebar,
+body.is-embedded .app-topbar,
+body.is-embedded .bank-picker-toolbar .button-link,
+body.is-embedded .format-card .button-link { display: none !important; }
+body.is-embedded .container { margin-left: 0; padding: 2px 2px 28px; max-width: none; }
+body.is-embedded.exam-mode.study-mode { background: #ffffff; }
+body.is-embedded.exam-mode:not(.study-mode) {
+  background: radial-gradient(ellipse at 5% 15%, #dceeff, transparent 55%), linear-gradient(125deg, #edf7ff, #f8fbff 55%, #e7f5ff);
+}
+body.is-embedded.exam-mode .container { max-width: 1120px; margin: 0 auto; padding: 22px; }
+
 @media (max-width: 760px) {
   .app-topbar { position: static; padding: 13px 15px; margin-bottom: 18px; }
   .topbar-title-group h1 { font-size: 19px; }

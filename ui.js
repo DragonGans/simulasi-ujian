@@ -73,6 +73,10 @@
   renderIcons();
   wireDropzones();
 
+  if (new URLSearchParams(window.location.search).get('embed') === '1') {
+    document.body.classList.add('is-embedded');
+  }
+
   // Live realtime clock for .app-topbar
   const clockDateEl = document.getElementById('realtimeDate');
   const clockTimeEl = document.getElementById('realtimeTime');

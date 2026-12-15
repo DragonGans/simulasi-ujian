@@ -1451,4 +1451,9 @@
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") saveSession();
   });
+  window.addEventListener("message", (event) => {
+    if (event.origin === window.location.origin && event.data === "refresh-bank") {
+      fetchCloudBank({ silent: true });
+    }
+  });
 })();
